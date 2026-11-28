@@ -26,6 +26,7 @@ function row(u) {
     <button class="btn sm" data-act="rename">Umbenennen</button>
     <button class="btn sm" data-act="username">Benutzername ändern</button>
     <button class="btn sm" data-act="role">${u.role === 'admin' ? 'Zum Mitglied machen' : 'Zum Admin machen'}</button>
+    <button class="btn sm" data-act="garmin">Garmin: ${u.garmin ? 'freigeschaltet' : 'aus'}</button>
     <button class="btn sm" data-act="countfrom">EP zählen ab: ${u.countFrom ? fmtDate(u.countFrom) : 'alles'}</button>
     <button class="btn sm" data-act="disable">${u.disabled ? 'Entsperren' : 'Sperren'}</button>
     <button class="btn sm danger" data-act="delete">Löschen</button></div>
@@ -60,6 +61,9 @@ async function act(a, u, btn) {
     const to = u.role === 'admin' ? 'member' : 'admin';
     if (!(await ask(`${u.name} ${to === 'admin' ? 'zum Admin machen' : 'zum Mitglied herabstufen'}?`, 'Ja'))) return;
     await patch(`/api/admin/users/${u.id}`, { role: to }); toast('Rolle geändert');
+  } else if (a === 'garmin') {
+    if (u.garmin && !(await ask(`Garmin für ${u.name} sperren? Die Verbindung wird getrennt, übernommene Workouts bleiben.`, 'Sperren'))) return;
+    await patch(`/api/admin/users/${u.id}`, { garmin: !u.garmin }); toast(u.garmin ? 'Garmin gesperrt' : `Garmin für ${u.name} freigeschaltet`);
   } else if (a === 'countfrom') {
     // Ältere Workouts (z. B. Importe aus anderen Apps) zählen nicht für EP, Level, Streak und Arena – bleiben aber privat sichtbar
     const cur = u.countFrom ? new Date(u.countFrom).toISOString().slice(0, 10) : '';

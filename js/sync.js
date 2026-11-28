@@ -52,6 +52,8 @@ export async function setActiveGroup(id) {
   return fetchGroup().catch(() => null);
 }
 export const isAdmin = () => S.user?.role === 'admin';
+// Garmin schaltet der Admin pro Konto frei
+export const garminAllowed = () => !!S.user?.garmin;
 export const myId = () => S.user?.id || (demoOn() ? 'me' : undefined);
 const pendingCount = () => Object.keys(S.dirty.workout).length + Object.keys(S.dirty.routine).length + Object.keys(S.dirty.food || {}).length + S.tomb.length;
 

@@ -56,6 +56,9 @@ Alle Daten bleiben lokal auf dem Gerät (IndexedDB).
   Nur in Gruppen, in denen „Live zeigen“ an ist (Status nur im Arbeitsspeicher des Servers, nach 90 s ohne Meldung weg).
 - **Mitteilung „Pause vorbei“** per Web-Push vom eigenen Server (VAPID + RFC 8291, ohne Fremdbibliothek; iPhone nur mit
   Gym auf dem Home-Bildschirm). Optional **Workout auf dem Sperrbildschirm** (Media Session; pausiert dafür Musik).
+- **Garmin** (nur für Konten, die der Admin freischaltet: Dashboard → Nutzer oder `bash deploy/cli.sh garmin <benutzer> on`):
+  persönlicher API-Schlüssel aus Garmin Connect. Er bleibt auf dem Handy und geht nur beim Abgleich mit. Der Server fragt damit
+  bei Garmin ab und verwirft ihn sofort, er wird nie gespeichert. Abgleich beim Öffnen der App, nicht im Hintergrund.
 - **Schritte aus Apple Health** über einen iOS-Kurzbefehl mit eigenem Schlüssel, der nur Schritte melden kann
   (Profil → Verbindungen → Schritte). Fließen in den Kalorienverbrauch ein, bleiben privat.
 - **Events**: Weihnachten, Advent, Nikolaus, Silvester, Neujahr, Valentinstag, Fasching, Ostern, 1. Mai, Oktoberfest,

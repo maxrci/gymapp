@@ -1,6 +1,9 @@
 // Garmin-Anbindung über die Garmin Connect Personal API: jede Person erstellt in Garmin Connect
-// ihren eigenen persönlichen API-Schlüssel und trägt ihn in der App ein. Der Server tauscht ihn
-// gegen einen Zugang (24 h gültig), holt neue Aktivitäten und macht daraus Cardio-Workouts.
+// ihren eigenen persönlichen API-Schlüssel und trägt ihn in der App ein.
+// Der Schlüssel bleibt auf dem Handy. Zum Abgleichen schickt die App ihn mit (Garmin erlaubt keine Aufrufe
+// direkt aus dem Browser). Der Server tauscht ihn nur im Arbeitsspeicher gegen einen Zugang, holt die
+// Aktivitäten und verwirft beides danach – Schlüssel und Zugang werden nie gespeichert oder protokolliert.
+// Nur für Konten, die der Admin freischaltet (users.garmin).
 
 import { bump } from './group.js';
 import { cardioWorkout, storeImported, removeImported } from './activity.js';
@@ -52,7 +55,7 @@ function sportOf(key) {
 export function status(D, userId) {
   const r = D.get('SELECT * FROM garmin WHERE user_id = ?', userId);
   return {
-    configured: !!r, connected: !!r?.key_ok, importFrom: r?.import_from || 0, lastSync: r?.last_sync || 0,
+    configured: !!r, connected: !!r?.key_ok, keyStored: false, importFrom: r?.import_from || 0, lastSync: r?.last_sync || 0,
     lastError: r?.last_error || '', imported: r?.imported || 0, backfilling: !!r?.backfill_to,
   };
 }
@@ -73,33 +76,39 @@ async function exchange(key) {
   return { token, exp };
 }
 
-async function accessToken(D, cfg, force = false) {
-  if (!force && cfg.token && cfg.token_exp > Date.now() + 3600e3) return cfg.token;
+// Schlüssel aus der Anfrage prüfen – er lebt nur in diesem Objekt (Arbeitsspeicher) für die Dauer einer Anfrage
+export function keyOf(apiKey) {
+  const key = String(apiKey ?? '').replace(/\s+/g, '');
+  if (!KEY_RE.test(key)) throw fail(400, 'Der Schlüssel sieht nicht richtig aus – bitte komplett aus Garmin Connect kopieren.');
+  return { key, token: null, exp: 0 };
+}
+
+async function accessToken(D, cfg, ses, force = false) {
+  if (!force && ses.token && ses.exp > Date.now() + 60e3) return ses.token;
   try {
-    const t = await exchange(cfg.api_key);
-    D.run('UPDATE garmin SET token = ?, token_exp = ? WHERE user_id = ?', t.token, t.exp, cfg.user_id);
-    cfg.token = t.token; cfg.token_exp = t.exp;
+    const t = await exchange(ses.key);
+    ses.token = t.token; ses.exp = t.exp;
     return t.token;
   } catch (e) {
     if (e.status === 400) {
       const msg = 'Garmin-Schlüssel abgelaufen oder gelöscht – bitte in Garmin Connect einen neuen erstellen und hier eintragen.';
-      D.run('UPDATE garmin SET key_ok = 0, token = NULL, token_exp = 0, last_error = ? WHERE user_id = ?', msg, cfg.user_id);
+      D.run('UPDATE garmin SET key_ok = 0, last_error = ? WHERE user_id = ?', msg, cfg.user_id);
       throw fail(400, msg);
     }
     throw e;
   }
 }
 
-export async function saveConfig(D, userId, { apiKey, importFrom }) {
-  const key = String(apiKey ?? '').replace(/\s+/g, '');
-  if (!KEY_RE.test(key)) throw fail(400, 'Der Schlüssel sieht nicht richtig aus – bitte komplett aus Garmin Connect kopieren.');
-  const t = await exchange(key); // prüft den Schlüssel sofort
+// Verbinden: Schlüssel prüfen, nur die Einstellungen speichern (ohne Schlüssel)
+export async function saveConfig(D, userId, ses, { importFrom }) {
+  const t = await exchange(ses.key); // prüft den Schlüssel sofort
+  ses.token = t.token; ses.exp = t.exp;
   const old = D.get('SELECT * FROM garmin WHERE user_id = ?', userId);
   const from = Math.max(Date.UTC(2009, 0, 1), Math.min(Date.now(), Number(importFrom) || 0));
   if (old) {
-    D.run('UPDATE garmin SET api_key = ?, token = ?, token_exp = ?, key_ok = 1, last_error = NULL WHERE user_id = ?', key, t.token, t.exp, userId);
+    D.run("UPDATE garmin SET api_key = '', token = NULL, token_exp = 0, key_ok = 1, last_error = NULL WHERE user_id = ?", userId);
   } else {
-    D.run('INSERT INTO garmin (user_id, api_key, token, token_exp, key_ok, import_from) VALUES (?, ?, ?, ?, 1, ?)', userId, key, t.token, t.exp, Number(importFrom) ? from : Date.now() - 90 * DAY);
+    D.run("INSERT INTO garmin (user_id, api_key, token, token_exp, key_ok, import_from) VALUES (?, '', NULL, 0, 1, ?)", userId, Number(importFrom) ? from : Date.now() - 90 * DAY);
   }
 }
 
@@ -141,11 +150,11 @@ export function toWorkout(a) {
 }
 
 // Eine Seite der Aktivitätsliste holen (neueste zuerst)
-async function fetchPage(D, cfg, from, to, start) {
+async function fetchPage(D, cfg, ses, from, to, start) {
   const q = new URLSearchParams({ start: String(start), limit: String(PAGE), startDate: ymd(from), endDate: ymd(to) });
   const get = async (token) => fetch(`${BASE()}${LIST_PATH}?${q}`, { headers: { Accept: 'application/json', Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(30000) });
-  let res = await get(await accessToken(D, cfg));
-  if (res.status === 401) res = await get(await accessToken(D, cfg, true));
+  let res = await get(await accessToken(D, cfg, ses));
+  if (res.status === 401) res = await get(await accessToken(D, cfg, ses, true));
   if (res.status === 429) return null;
   if (!res.ok) throw fail(502, `Garmin antwortet nicht (${res.status})`);
   const j = await res.json().catch(() => null);
@@ -154,10 +163,10 @@ async function fetchPage(D, cfg, from, to, start) {
 }
 
 // Zeitraum durchgehen (neueste zuerst), Aktivitäten speichern; gibt zurück, ob alles geholt wurde und die älteste Startzeit
-async function pass(D, cfg, from, to, acc) {
+async function pass(D, cfg, ses, from, to, acc) {
   let oldest = Infinity;
   for (let page = 0; page < MAX_PAGES; page++) {
-    const list = await fetchPage(D, cfg, from, to, page * PAGE);
+    const list = await fetchPage(D, cfg, ses, from, to, page * PAGE);
     if (list == null) { acc.limited = true; return { done: false, oldest }; }
     D.tx(() => {
       for (const a of list.slice(0, PAGE * 2)) {
@@ -179,19 +188,21 @@ async function pass(D, cfg, from, to, acc) {
   return { done: false, oldest };
 }
 
-export async function syncUser(D, userId) {
+// ses: { key, token, exp } aus keyOf() – wird nach der Anfrage verworfen
+export async function syncUser(D, userId, ses) {
   const cfg = D.get('SELECT * FROM garmin WHERE user_id = ?', userId);
-  if (!cfg?.key_ok) return { added: 0, skipped: 0, error: 'nicht verbunden' };
+  if (!cfg) return { added: 0, skipped: 0, error: 'nicht verbunden' };
+  if (!cfg.key_ok) D.run('UPDATE garmin SET key_ok = 1 WHERE user_id = ?', userId); // neuer Schlüssel vom Handy: wieder versuchen
   const acc = { added: 0, skipped: 0, maxStart: cfg.last_activity, limited: false };
   let backfill = cfg.backfill_to || 0;
   try {
     // 1. Neues seit der letzten Aktivität (3 Tage Puffer für nachträglich hochgeladene)
     const from = Math.max(cfg.import_from, cfg.last_activity - 3 * DAY);
-    const r = await pass(D, cfg, from, Date.now() + DAY, acc);
+    const r = await pass(D, cfg, ses, from, Date.now() + DAY, acc);
     if (!r.done && !acc.limited && Number.isFinite(r.oldest)) backfill = backfill ? Math.min(backfill, r.oldest) : r.oldest; // zu viele auf einmal → Rest von hinten nachholen
     // 2. Ältere nachholen (erste Verbindung mit langer Historie oder „Ältere nachholen“)
     if (backfill && !acc.limited) {
-      const b = await pass(D, cfg, cfg.import_from, backfill, acc);
+      const b = await pass(D, cfg, ses, cfg.import_from, backfill, acc);
       backfill = b.done ? 0 : Number.isFinite(b.oldest) && b.oldest < backfill ? b.oldest : backfill;
     }
   } catch (e) {
@@ -213,8 +224,4 @@ export function disconnect(D, userId, remove) {
   bump();
 }
 
-export async function syncAll(D) {
-  for (const r of D.all('SELECT user_id FROM garmin WHERE key_ok = 1')) {
-    try { await syncUser(D, r.user_id); } catch (e) { console.error('Garmin-Abgleich:', e.message); }
-  }
-}
+// Kein Abgleich im Hintergrund: ohne gespeicherten Schlüssel kann nur das Handy einen Abgleich anstoßen.

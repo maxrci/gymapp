@@ -214,6 +214,9 @@ export function openDb(dir) {
   if (!cols.includes('count_from')) db.exec('ALTER TABLE users ADD COLUMN count_from INTEGER NOT NULL DEFAULT 0');
   // Migration (v3.15): eigener Schlüssel nur für Schritte (Kurzbefehl auf dem iPhone)
   if (!cols.includes('steps_key')) db.exec('ALTER TABLE users ADD COLUMN steps_key TEXT');
+  // Migration (v3.18): Garmin nur für freigeschaltete Konten; Schlüssel bleibt auf dem Handy – alte gespeicherte löschen
+  if (!cols.includes('garmin')) db.exec('ALTER TABLE users ADD COLUMN garmin INTEGER NOT NULL DEFAULT 0');
+  db.exec("UPDATE garmin SET api_key = '', token = NULL, token_exp = 0 WHERE api_key <> '' OR token IS NOT NULL");
   if (!cols.includes('prefs_updated')) db.exec('ALTER TABLE users ADD COLUMN prefs_updated INTEGER NOT NULL DEFAULT 0');
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_username ON users (username) WHERE username IS NOT NULL');
 

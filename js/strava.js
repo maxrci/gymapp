@@ -10,7 +10,7 @@ import { api, loggedIn } from './sync.js';
 import { state, saveWorkout, deleteWorkout } from './store.js';
 import * as db from './db.js';
 import { stravaWorkout } from './stravamap.js';
-import { FROM, fromTs, olderChoices } from './garmin.js';
+import { FROM, fromTs, olderChoices, garminSync } from './garmin.js';
 
 const S_BASE = 'https://www.strava.com';
 const KEY = 'strava';
@@ -85,7 +85,7 @@ let inited = false;
 export function initStrava() {
   if (inited) return;
   inited = true;
-  const go = () => { if (cached()?.connected) stravaSync().catch(() => {}); };
+  const go = () => { if (cached()?.connected) stravaSync().catch(() => {}); garminSync().catch(() => {}); };
   setTimeout(go, 4000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') go(); });
 }

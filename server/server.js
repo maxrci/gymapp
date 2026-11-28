@@ -9,7 +9,6 @@ import { openDb } from './db.js';
 import { authenticate } from './auth.js';
 import { makeApi } from './api.js';
 import { syncAll as stravaSyncAll } from './strava.js';
-import { syncAll as garminSyncAll } from './garmin.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -141,11 +140,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (process.env.STRAVA_SERVER === '1') { // alter Weg; neu holt das Handy die Aktivitäten selbst
     setTimeout(() => stravaSyncAll(D), 60000).unref();
     setInterval(() => stravaSyncAll(D), 2 * 3600e3).unref();
-  }
-  // Garmin genauso (persönliche API liefert nichts von selbst, daher regelmäßig nachfragen)
-  if (process.env.GARMIN_ENABLED === '1') { // vorerst aus (siehe api.js)
-    setTimeout(() => garminSyncAll(D), 90000).unref();
-    setInterval(() => garminSyncAll(D), 2 * 3600e3).unref();
   }
   // letzter Schutz: unerwartete Fehler protokollieren statt den Dienst zu beenden
   process.on('uncaughtException', (e) => console.error('Unerwarteter Fehler:', e));

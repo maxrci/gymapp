@@ -12,12 +12,13 @@ import { openAvatarEditor } from '../avatar.js';
 import { openBodyweight } from '../bwEditor.js';
 import { bwLog } from '../body.js';
 import { groupSection, groupHandlers } from '../group.js';
-import { loggedIn, resetCursor, account } from '../sync.js';
+import { loggedIn, resetCursor, account, garminAllowed } from '../sync.js';
 import { openTickets, ticketBadge } from '../tickets.js';
 import { showOnboarding } from '../onboarding.js';
 import { testPrSound } from '../fx.js';
 import { openCoachSetup } from '../coach/setup.js';
 import { openStrava, stravaText } from '../strava.js';
+import { openGarmin, garminText } from '../garmin.js';
 import { openSteps, stepsConnected } from '../steps.js';
 import { enablePush, disablePush, testPush, pushSupported } from '../push.js';
 
@@ -90,7 +91,7 @@ export function profileView({ section = '' } = {}) {
     group: ['Gruppen & Privacy', `
       ${groupSection(row)}
       ${loggedIn() ? '' : `<div class="set-group">${toggle('arenaDemo', 'trophy', 'Arena-Demo mit 2 NPCs')}</div>`}`],
-    connect: ['Verbindungen', loggedIn() ? `<div class="set-group">${row('strava', 'bolt', 'Strava', esc(stravaText()))}${row('steps', 'heart', 'Schritte (Apple Health)', stepsConnected() ? 'verbunden' : 'nicht verbunden')}</div>
+    connect: ['Verbindungen', loggedIn() ? `<div class="set-group">${row('strava', 'bolt', 'Strava', esc(stravaText()))}${garminAllowed() ? row('garmin', 'watch', 'Garmin', esc(garminText())) : ''}${row('steps', 'heart', 'Schritte (Apple Health)', stepsConnected() ? 'verbunden' : 'nicht verbunden')}</div>
       <p class="footnote">Strava-Aktivitäten siehst nur du. In der Arena zählen nur die EP.</p>` : '<p class="footnote">Verbindungen brauchen eine Gruppen-Anmeldung (Gruppen & Privacy).</p>'],
     data: ['Daten & Backup', `
       <div class="set-group">
@@ -139,7 +140,7 @@ export function profileView({ section = '' } = {}) {
       ${link('training', 'dumbbell', 'Training', '', 'Körpergewicht, Wochenziel, Pausen')}
       ${link('coach', 'bolt', 'AI-Coach', s.aiWorkout || s.aiCardio || s.aiMobility ? 'an' : 'aus', 'Trainingsplan, Ziele, Ernährung')}
       ${link('group', 'users', 'Gruppen & Privacy', loggedIn() ? esc(account().group || '') : '', loggedIn() ? 'Gruppe, Sichtbarkeit, Abmelden' : 'Bei einer Gruppe anmelden')}
-      ${loggedIn() ? link('connect', 'share', 'Verbindungen', esc(stravaText()), 'Strava, Schritte') : ''}
+      ${loggedIn() ? link('connect', 'share', 'Verbindungen', esc(stravaText()), garminAllowed() ? 'Strava, Garmin, Schritte' : 'Strava, Schritte') : ''}
       ${link('data', 'download', 'Daten & Backup', '', 'Import, Export, Backup')}
       ${link('help', 'info', 'Hilfe & Feedback', ticketBadge(), 'Einführung, Wünsche & Fehler, Version')}
     </div>
@@ -180,6 +181,7 @@ export function profileView({ section = '' } = {}) {
       bw: () => openBodyweight(),
       tickets: () => openTickets(),
       strava: () => openStrava(),
+      garmin: () => openGarmin(),
       steps: () => openSteps(),
       onboarding: () => showOnboarding(),
       soundtest: () => {

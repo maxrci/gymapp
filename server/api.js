@@ -93,7 +93,7 @@ function cleanProfile(p) {
   return out;
 }
 
-const userOut = (u) => ({ id: u.id, name: u.name, role: u.role, username: u.username || null, countFrom: u.count_from || 0 });
+const userOut = (u) => ({ id: u.id, name: u.name, role: u.role, username: u.username || null, countFrom: u.count_from || 0, garmin: !!u.garmin });
 
 const MAX_ITEM = 300000; // Zeichen pro gespeichertem Workout/Routine
 
@@ -595,42 +595,38 @@ export function makeApi(D, cfg) {
   }
 
   // ---- Garmin (persönlicher API-Schlüssel aus Garmin Connect) ----
-  // Vorerst aus: die Bedingungen der Garmin Personal API verbieten, den Schlüssel an andere (den Gruppen-Server) weiterzugeben.
-  // Code bleibt für später; einschalten nur mit GARMIN_ENABLED=1.
-  if (process.env.GARMIN_ENABLED === '1') {
-    on('GET', '/api/garmin', 'user', ({ me }) => garmin.status(D, me.id));
-    on('POST', '/api/garmin/config', 'user', async ({ me, body }) => {
-      if (rateLimited(`garmin:${me.id}`, 20)) fail(429, 'Bitte kurz warten.');
-      noteFail(`garmin:${me.id}`);
-      try { await garmin.saveConfig(D, me.id, body || {}); } catch (e) { fail(e.status || 400, e.message); }
-      const r = await garmin.syncUser(D, me.id).catch((e) => ({ added: 0, error: e.message }));
-      return { ...garmin.status(D, me.id), added: r.added, syncError: r.error || '' };
-    });
-    on('POST', '/api/garmin/sync', 'user', async ({ me }) => {
-      if (rateLimited(`garmin:${me.id}`, 20)) fail(429, 'Bitte kurz warten.');
-      noteFail(`garmin:${me.id}`);
-      try { return await garmin.syncUser(D, me.id); } catch (e) { fail(e.status || 502, e.message); }
-    });
-    on('POST', '/api/garmin/backfill', 'user', async ({ me, body }) => {
-      if (rateLimited(`garmin:${me.id}`, 20)) fail(429, 'Bitte kurz warten.');
-      noteFail(`garmin:${me.id}`);
-      try { garmin.setImportFrom(D, me.id, body?.from); return await garmin.syncUser(D, me.id); } catch (e) { fail(e.status || 502, e.message); }
-    });
-    on('DELETE', '/api/garmin', 'user', ({ me, url }) => {
-      garmin.disconnect(D, me.id, url.searchParams.get('remove') === '1');
-      return { ok: true };
-    });
-  }
+  // Nur für Konten, die der Admin freischaltet. Der Schlüssel kommt bei jeder Anfrage vom Handy mit, wird nur im
+  // Arbeitsspeicher benutzt und danach verworfen – nie gespeichert, nie protokolliert (siehe server/garmin.js).
+  const garminMe = (me) => { if (!me.garmin) fail(403, 'Garmin ist für dein Konto nicht freigeschaltet.'); };
+  const garminRun = async (me, body, fn) => {
+    garminMe(me);
+    if (rateLimited(`garmin:${me.id}`, 20)) fail(429, 'Bitte kurz warten.');
+    noteFail(`garmin:${me.id}`);
+    let ses = null;
+    try { ses = garmin.keyOf(body?.apiKey); return await fn(ses); } catch (e) { fail(e.status || 502, e.message); } finally { if (ses) { ses.key = null; ses.token = null; } }
+  };
+  on('GET', '/api/garmin', 'user', ({ me }) => { garminMe(me); return garmin.status(D, me.id); });
+  on('POST', '/api/garmin/config', 'user', ({ me, body }) => garminRun(me, body, async (ses) => {
+    await garmin.saveConfig(D, me.id, ses, body || {});
+    const r = await garmin.syncUser(D, me.id, ses).catch((e) => ({ added: 0, error: e.message }));
+    return { ...garmin.status(D, me.id), added: r.added, syncError: r.error || '' };
+  }));
+  on('POST', '/api/garmin/sync', 'user', ({ me, body }) => garminRun(me, body, (ses) => garmin.syncUser(D, me.id, ses)));
+  on('POST', '/api/garmin/backfill', 'user', ({ me, body }) => garminRun(me, body, (ses) => { garmin.setImportFrom(D, me.id, body?.from); return garmin.syncUser(D, me.id, ses); }));
+  on('DELETE', '/api/garmin', 'user', ({ me, url }) => {
+    garmin.disconnect(D, me.id, url.searchParams.get('remove') === '1');
+    return { ok: true };
+  });
 
   // ---- Admin ----
   on('GET', '/api/admin/users', 'admin', () => {
-    const users = D.all('SELECT id, name, role, created, disabled, username, count_from AS countFrom, pw_hash IS NOT NULL AS hasPassword FROM users ORDER BY created');
+    const users = D.all('SELECT id, name, role, created, disabled, username, count_from AS countFrom, garmin, pw_hash IS NOT NULL AS hasPassword FROM users ORDER BY created');
     const devs = D.all('SELECT id, user_id, name, created, last_seen FROM devices ORDER BY last_seen DESC');
     const inv = D.all('SELECT user_id, expires FROM invites WHERE used_at IS NULL AND expires > ?', Date.now());
     const items = D.all("SELECT user_id, COUNT(*) AS n FROM items WHERE kind = 'workout' AND deleted = 0 GROUP BY user_id");
     return {
       users: users.map((u) => ({
-        ...u, disabled: !!u.disabled, hasPassword: !!u.hasPassword,
+        ...u, disabled: !!u.disabled, hasPassword: !!u.hasPassword, garmin: !!u.garmin,
         devices: devs.filter((d) => d.user_id === u.id).map(({ user_id, ...d }) => d),
         pendingInvite: inv.find((i) => i.user_id === u.id)?.expires || null,
         workouts: items.find((i) => i.user_id === u.id)?.n || 0,
@@ -689,6 +685,8 @@ export function makeApi(D, cfg) {
     if (body.role === 'admin' || body.role === 'member') D.run('UPDATE users SET role = ? WHERE id = ?', body.role, u.id);
     // EP zählen ab (0 = alles, was in der App getrackt wurde)
     if (body.countFrom != null) { const t = Number(body.countFrom); D.run('UPDATE users SET count_from = ? WHERE id = ?', Number.isFinite(t) && t > 0 ? Math.min(t, Date.now()) : 0, u.id); }
+    // Garmin für dieses Konto freischalten (aus: Verbindung trennen, übernommene Workouts bleiben)
+    if (body.garmin != null) { D.run('UPDATE users SET garmin = ? WHERE id = ?', body.garmin ? 1 : 0, u.id); if (!body.garmin) garmin.disconnect(D, u.id, false); }
     if (body.disabled != null) {
       D.run('UPDATE users SET disabled = ? WHERE id = ?', body.disabled ? 1 : 0, u.id);
       if (body.disabled) D.run('DELETE FROM devices WHERE user_id = ?', u.id);

@@ -4,6 +4,7 @@
 //   node server/cli.js passwd <benutzer> [passwort]         Passwort neu setzen
 //   node server/cli.js users                                alle Nutzer anzeigen
 //   node server/cli.js backup [Datei]                       Datenbank-Sicherung schreiben
+//   node server/cli.js garmin <benutzer> on|off              Garmin für ein Konto freischalten
 //   node server/cli.js tickets [status|all] [--json]        Tickets anzeigen (Standard: offen + in Arbeit)
 //   node server/cli.js ticket <id>                          ein Ticket mit Kommentaren
 //   node server/cli.js ticket-status <id> <status>          open | progress | done | rejected
@@ -110,6 +111,15 @@ switch (cmd) {
     console.log(`Sicherung geschrieben: ${file}`);
     break;
   }
+  case 'garmin': { // Garmin für ein Konto freischalten: garmin luca on|off
+    const [uname, onoff] = args;
+    if (!uname || !['on', 'off'].includes(onoff)) die('Aufruf: node server/cli.js garmin BENUTZERNAME on|off');
+    const u = findUser(uname);
+    D.run('UPDATE users SET garmin = ? WHERE id = ?', onoff === 'on' ? 1 : 0, u.id);
+    if (onoff === 'off') D.run('DELETE FROM garmin WHERE user_id = ?', u.id);
+    console.log(`Garmin für ${u.name}: ${onoff === 'on' ? 'freigeschaltet' : 'aus'}`);
+    break;
+  }
   case 'tickets': { // Tickets lesen, z. B. für Claude: tickets --json  /  tickets all
     const json = args.includes('--json');
     const st = args.find((a) => !a.startsWith('--')) || 'active';
@@ -153,6 +163,6 @@ switch (cmd) {
     break;
   }
   default:
-    console.log('Befehle:\n  admin "Name" [benutzer] [passwort]\n  add "Name" [benutzer] [passwort]\n  passwd <benutzer> [passwort]\n  users\n  backup [Datei]\n  tickets [open|progress|done|rejected|all] [--json]\n  ticket <id>\n  ticket-status <id> <status>\n  ticket-comment <id> "Text"');
+    console.log('Befehle:\n  admin "Name" [benutzer] [passwort]\n  add "Name" [benutzer] [passwort]\n  passwd <benutzer> [passwort]\n  users\n  backup [Datei]\n  garmin <benutzer> on|off\n  tickets [open|progress|done|rejected|all] [--json]\n  ticket <id>\n  ticket-status <id> <status>\n  ticket-comment <id> "Text"');
 }
 D.close();
