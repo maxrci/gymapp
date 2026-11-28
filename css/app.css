@@ -1901,6 +1901,7 @@ textarea[data-key] { width: 100%; box-sizing: border-box; font: 13px/1.4 ui-mono
 .fd-mh b { font-size: 15px; }
 .fd-mh small { color: var(--muted); }
 .fd-mh .btn { margin-left: auto; }
+.fd-meal > .link-btn { margin-top: 2px; padding: 6px 2px 0; }
 .fd-mi { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: var(--surface-2); color: var(--accent); }
 .fd-list { margin-top: 8px; border-radius: 10px; overflow: hidden; }
 .fd-row, .fd-pick { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px; border: 0; background: var(--surface-2); color: var(--text); text-align: left; border-bottom: 1px solid var(--line); }

@@ -60,6 +60,7 @@ export function foodView() {
     return `<section class="card fd-meal">
       <div class="fd-mh"><span class="fd-mi">${icon(ic, 'xs')}</span><b>${l}</b><small>${es.length ? `${num(kc, 0)} kcal` : ''}</small><button class="btn ghost sm" data-add="${k}">${icon('plus', 'xs')} Hinzufügen</button></div>
       ${es.length ? `<div class="fd-list">${es.map((e) => `<button class="fd-row" data-entry="${esc(e.id)}"><span class="fd-n">${esc(e.name)}${e.brand ? `<small>${esc(e.brand)}</small>` : ''}</span><span class="fd-a">${e.unit === 'portion' ? `${num(e.amount, 1)} Port.` : `${num(e.amount, 0)} g`}</span><b>${num(entryNutrients(e).kcal, 0)}</b></button>`).join('')}</div>` : ''}
+      ${es.length >= 2 ? `<button class="link-btn sm" data-mealdish="${k}">${icon('layers', 'xs')} Als Gericht speichern</button>` : ''}
     </section>`;
   }).join('');
   const html = `${pageHead('Ernährung', { back: '#/' })}
@@ -92,6 +93,7 @@ export function foodView() {
       dn: (el, rr) => { const t = dayStart(id) + Number(el.dataset.dn) * 864e5 + 3600e3; ui.day = dayId(Math.min(t, Date.now())); rr(); },
       add: (el) => openAddFood(id, el.dataset.add),
       entry: (el) => editEntry(id, el.dataset.entry),
+      mealdish: (el) => mealToDish(id, el.dataset.mealdish),
     },
     handlers: {
       body: () => openCoachSetup('body'),
@@ -258,9 +260,29 @@ async function productForm(pre = {}) {
 }
 
 // Gericht aus Zutaten
-function editDish(dish, after) {
+// Mahlzeit eines Tages als Gericht speichern: Einträge werden zu Zutaten (Gerichte in ihre Zutaten aufgelöst)
+function mealToDish(id, meal) {
+  const es = dayOf(id).entries.filter((e) => e.meal === meal);
+  if (!es.length) return;
+  const items = [];
+  for (const e of es) {
+    if (e.unit !== 'portion') { items.push({ name: e.name, grams: Number(e.amount) || 0, per100: cleanPer100(e.per100) }); continue; }
+    const src = e.ref?.startsWith('dish:') && lib().dishes.find((x) => `dish:${x.id}` === e.ref);
+    if (src?.items?.length) {
+      const f = (Number(e.amount) || 0) / Math.max(1, Number(src.portions) || 1);
+      for (const i of src.items) items.push({ name: i.name, grams: Math.round(i.grams * f), per100: cleanPer100(i.per100) });
+    } else {
+      // Gericht gibt es nicht mehr: als eine Zutat mit den Nährwerten pro Portion (1 Portion = „100 g“)
+      items.push({ name: e.name, grams: Math.round((Number(e.amount) || 0) * 100), per100: cleanPer100(e.per100) });
+    }
+  }
+  const label = (MEALS.find(([k]) => k === meal) || [])[1] || 'Mahlzeit';
+  editDish(null, () => toast('Unter Hinzufügen → Gerichte mit einem Tipp wieder auswählen'), { name: label, portions: 1, items });
+}
+
+function editDish(dish, after, prefill = null) {
   const o = overlay('', 'dish-view');
-  const d = dish ? structuredClone(dish) : { name: '', portions: 2, items: [] };
+  const d = dish ? structuredClone(dish) : prefill ? structuredClone(prefill) : { name: '', portions: 2, items: [] };
   const draw = () => {
     const per = { kcal: 0, protein: 0, carbs: 0, fat: 0 };
     const t = totals(d.items.map((i) => ({ amount: i.grams, unit: 'g', per100: i.per100 })));
