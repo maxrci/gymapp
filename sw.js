@@ -1,5 +1,5 @@
 // Service Worker: App offline verfügbar machen (stale-while-revalidate)
-const CACHE = 'gymlog-v3.15.2';
+const CACHE = 'gymlog-v3.15.3';
 const ASSETS = [
   './',
   'index.html',

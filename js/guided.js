@@ -47,6 +47,7 @@ export function openCardioSetup() {
   const draw = () => {
     const progs = CARDIO.filter((p) => !p.devices || p.devices.includes(device));
     const mine = customUnits();
+    const y = o.querySelector('.panel-body')?.scrollTop || 0; // Scrollposition behalten (sonst springt die Seite nach oben)
     o.innerHTML = `
       <div class="panel-head"><button class="icon-btn" data-close>${icon('x')}</button><div class="panel-title">Cardio</div><button class="link-btn" data-calib>Gerät</button></div>
       <div class="panel-body">
@@ -81,6 +82,7 @@ export function openCardioSetup() {
           </div>`;
         }).join('')}
       </div>`;
+    o.querySelector('.panel-body').scrollTop = y;
   };
   const startUnit = (u, phases) => { saveSettings({ lastDevice: u.device }); start({ kind: 'cardio', programId: `custom:${u.id}`, device: u.device, title: u.title, phases }); };
   draw();
