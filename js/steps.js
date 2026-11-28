@@ -11,6 +11,8 @@ const dayId = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYe
 
 export const stepsConnected = () => !!cache.connected;
 export const stepsOn = (day = dayId()) => cache.days.find((d) => d.day === day)?.steps ?? null;
+// alle bekannten Tage (für die Statistik), sortiert
+export const stepsDays = () => cache.days.filter((d) => d && typeof d.day === 'string' && d.steps > 0);
 export function stepsAvg(n = 7) {
   const list = cache.days.filter((d) => d.day < dayId()).slice(-n);
   return list.length ? Math.round(list.reduce((a, d) => a + d.steps, 0) / list.length) : null;
@@ -23,7 +25,7 @@ export async function refreshSteps(force = false) {
   if (!loggedIn() || (!force && Date.now() - last < 10 * 60000)) return cache;
   last = Date.now();
   try {
-    const from = dayId(Date.now() - 60 * 864e5);
+    const from = dayId(Date.now() - 400 * 864e5); // gut ein Jahr für die Statistik
     const r = await api('GET', `/api/steps?from=${from}`);
     cache = { connected: !!r.connected, days: Array.isArray(r.days) ? r.days : [] };
     localStorage.setItem(LS, JSON.stringify(cache));

@@ -32,9 +32,41 @@ export function foodTargets(t = Date.now(), plan) {
   const goal = Number(state.settings.foodGoal) || n?.kcal || null;
   // Schritte bekannt? Dann Grundumsatz × 1,2 (sitzend) + Schritte statt pauschalem Alltagsfaktor
   const st = stepsOn(dayId(t));
-  const burned = n ? Math.round((st != null ? n.bmr * 1.2 + stepsKcal(st, kgNow()) : n.base) + n.items.filter((i) => i.done).reduce((a, i) => a + i.kcal, 0)) : null;
+  // Aufschlüsselung: Grundannahme (Grundumsatz × Alltagsfaktor) → mit Schritten korrigiert → plus Training
+  const burn = n ? (() => {
+    const stepsK = st != null ? stepsKcal(st, kgNow()) : 0;
+    const sitting = Math.round(n.bmr * 1.2);
+    const daily = st != null ? sitting + stepsK : Math.round(n.base);
+    const done = n.items.filter((i) => i.done), planned = n.items.filter((i) => !i.done);
+    const train = Math.round(done.reduce((a, i) => a + i.kcal, 0));
+    return { bmr: Math.round(n.bmr), factor: n.bmr ? n.base / n.bmr : 0, base: Math.round(n.base), sitting, stepsK, daily, done, planned, train, total: daily + train };
+  })() : null;
+  const burned = burn ? burn.total : null;
   const sc = n && goal ? goal / n.kcal : 1;
-  return { goal, burned, steps: st, n, protein: n ? Math.round(n.protein * sc) : null, carbs: n ? Math.round(n.carbs * sc) : null, fat: n ? Math.round(n.fat * sc) : null };
+  return { goal, burned, burn, steps: st, n, protein: n ? Math.round(n.protein * sc) : null, carbs: n ? Math.round(n.carbs * sc) : null, fat: n ? Math.round(n.fat * sc) : null };
+}
+
+// So kommt der Verbrauch zustande: Grundannahme, Korrektur durch Schritte, Training
+function burnCard(T, isToday) {
+  const B = T.burn;
+  if (!B) return '';
+  const k = (v) => `${num(Math.round(v), 0)} kcal`;
+  const sign = (v) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${num(Math.abs(Math.round(v)), 0)} kcal`;
+  const max = Math.max(B.base, B.total, 1);
+  const bar = (label, v, cls, sub) => `<div class="fd-bb"><div class="fd-bb-top"><span>${label}</span><b>${k(v)}</b></div><div class="fd-bb-track"><i class="${cls}" style="width:${Math.max(2, (v / max) * 100).toFixed(1)}%"></i></div>${sub ? `<small>${sub}</small>` : ''}</div>`;
+  const row = (l, v, cls = '') => `<div class="fd-nr ${cls}"><span>${l}</span><b>${v}</b></div>`;
+  const stepsRow = T.steps != null
+    ? row(`Alltag mit ${num(T.steps, 0)} Schritten <small>Grundumsatz × 1,2 (sitzend) = ${k(B.sitting)} + ${k(B.stepsK)} für die Schritte · statt Grundannahme</small>`, `${k(B.daily)} <small class="${B.daily >= B.base ? 'up' : 'down'}">${sign(B.daily - B.base)}</small>`)
+    : row('Alltag <small>keine Schritte gemeldet – Grundannahme bleibt</small>', k(B.daily));
+  return `<section class="card fd-burncard"><div class="card-title">Verbrauch${isToday ? ' bisher' : ''} <small>so wird gerechnet</small></div>
+    ${bar('Grundannahme', B.base, 'base', `Grundumsatz ${k(B.bmr)} × ${num(B.factor, 2)} Alltagsfaktor (aus deinen Körperdaten)`)}
+    ${bar('Mit Schritten & Training', B.total, 'real', `${sign(B.total - B.base)} gegenüber der Grundannahme`)}
+    <div class="fd-breakdown">
+      ${stepsRow}
+      ${B.done.map((i) => row(`+ ${esc(i.label)}`, k(i.kcal))).join('') || row('Kein Training', '0 kcal', 'muted')}
+      ${row('Verbraucht', k(B.total), 'total')}
+      ${B.planned.length ? `<p class="footnote">Noch geplant (zählt erst, wenn erledigt): ${B.planned.map((i) => `${esc(i.label)} ~${k(i.kcal)}`).join(' · ')}</p>` : ''}
+    </div></section>`;
 }
 
 const ring = (val, goal) => {
@@ -75,6 +107,7 @@ export function foodView() {
       <div class="fd-macros">${macro('Eiweiß', tot.protein, T.protein, 'p')}${macro('Kohlenhydrate', tot.carbs, T.carbs, 'c')}${macro('Fett', tot.fat, T.fat, 'f')}</div>
       ${T.n ? `<button class="link-btn sm" data-act="why">${icon('info', 'xs')} So rechnet der Coach</button>` : `<button class="btn ghost sm block" data-act="body">Körperdaten ergänzen – für Ziel und Verbrauch</button>`}
     </section>
+    ${burnCard(T, isToday)}
     ${meals}
     ${d.entries.length ? `<section class="card fd-more"><div class="card-title">Alle Nährwerte</div>${NUTRIENTS.map(([k, l, u, dec]) => `<div class="fd-nr"><span>${l}</span><b>${num(tot[k], dec)} ${u}</b></div>`).join('')}</section>` : ''}
     <div class="set-group">

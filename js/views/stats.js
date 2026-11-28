@@ -13,6 +13,7 @@ import { rel, relSwitch, relClick, relAvailable, fmtRel } from '../body.js';
 import { e1rm, addDays } from '../utils.js';
 import { aiOn } from '../ai.js';
 import { foodStats } from './statsFood.js';
+import { stepsDays, stepsConnected } from '../steps.js';
 import { pageHead, kpi, prValue, prLabel, emptyState, fmtSpeed } from '../components.js';
 import { icon, chips } from '../ui.js';
 import {
@@ -225,6 +226,19 @@ function overview() {
   const sub = volume();
   const cal = calendar();
 
+  // Schritte (Apple Health über den Kurzbefehl) im gewählten Zeitraum
+  const sday = (id) => { const [y, m, dd] = id.split('-').map(Number); return new Date(y, m - 1, dd).getTime(); };
+  const allSteps = stepsDays().map((x) => ({ t: sday(x.day), steps: x.steps }));
+  const stepsCur = allSteps.filter((x) => x.t >= startOfDay(from) && x.t <= to);
+  const stepsPrev = allSteps.filter((x) => x.t >= startOfDay(prevFrom) && x.t <= prevTo);
+  const sAvg = (l) => (l.length ? sum(l, (x) => x.steps) / l.length : 0);
+  const sBest = stepsCur.reduce((m, x) => (x.steps > (m?.steps || 0) ? x : m), null);
+  const stepsHtml = stepsCur.length ? `<section class="card"><div class="card-title">Schritte <small>${unit === 'day' ? 'pro Tag' : `Ø pro Tag je ${unitWord(unit)}`}</small></div>
+      <div class="kpis">${kpi('Ø pro Tag', num(Math.round(sAvg(stepsCur)), 0), cmp && stepsPrev.length ? pct(sAvg(stepsCur), sAvg(stepsPrev)) : null, 'heart')}${kpi('Bester Tag', sBest ? `${num(sBest.steps, 0)} · ${fmtDate(sBest.t, { day: 'numeric', month: 'short' })}` : '–', null, 'trophy')}</div>
+      <div data-chart="steps"></div>
+      <p class="footnote">${num(stepsCur.filter((x) => x.steps >= 10000).length, 0)} von ${stepsCur.length} Tagen mit mindestens 10.000 Schritten · aus Apple Health.</p></section>`
+    : stepsConnected() ? '<section class="card"><div class="card-title">Schritte</div><p class="footnote">Im Zeitraum noch keine Schritte gemeldet.</p></section>' : '';
+
   const html = `
     ${filters()}
     <div class="kpis four">
@@ -236,6 +250,7 @@ function overview() {
     ${cmp ? `<p class="footnote">Veränderung ggü. ${unit === 'day' ? 'dem gleichen Zeitraum der Vorwoche' : 'dem vorherigen, gleich langen Zeitraum'}.</p>` : ''}
     ${unit === 'day' ? weekDays(bs) : ''}
     <section class="card"><div class="card-title">Workouts pro ${unitWord(unit)}</div><div data-chart="count"></div></section>
+    ${stepsHtml}
 
     ${moreDivider('overview-more', 'Mehr Details')}
     <div class="chips scroll stats-jump"><a class="chip" href="#/stats/volume">Volumen &amp; Muskeln</a><a class="chip" href="#/stats/calendar">Kalender</a></div>
@@ -275,6 +290,15 @@ function overview() {
       color: SERIES[2], yFmt: (v) => (Math.abs(v - Math.round(v)) < 1e-6 ? num(v, 0) : ''),
       refLine: unit === 'week' ? { value: state.settings.weekGoal, label: 'Ziel' } : null,
     });
+    const sh = root.querySelector('[data-chart="steps"]');
+    if (sh) {
+      const sd = bs.map((b) => {
+        const l = stepsCur.filter((x) => x.t >= b.start && x.t < b.end);
+        const v = sAvg(l);
+        return { label: bucketLabel(b, unit), value: v, partial: b.end > now, color: v >= 10000 ? SERIES[1] : SERIES[0], tip: `<div class="tt-h">${esc(bucketHead(b, unit))}</div><div class="tt-r"><b>${num(Math.round(v), 0)}</b> Schritte${unit === 'day' ? '' : ' Ø pro Tag'}</div>${unit === 'day' || !l.length ? '' : `<div class="tt-r muted">${l.length} Tage gemeldet</div>`}` };
+      });
+      barChart(sh, { data: sd, yFmt: (v) => fmtCompact(v), refLine: { value: 10000, label: '10k' } });
+    }
     const durPts = bs.filter((b) => b.items.length).map((b) => ({ x: b.start, y: sum(b.items, (w) => wStats.get(w.id).duration) / b.items.length / 60 }));
     if (unit === 'day') { root.querySelector('[data-chart="dur"]').closest('.card').hidden = durPts.length < 2; root.querySelector('[data-chart="density"]').closest('.card').hidden = true; }
     // Akut:chronisch

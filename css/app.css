@@ -1914,6 +1914,19 @@ textarea[data-key] { width: 100%; box-sizing: border-box; font: 13px/1.4 ui-mono
 .fd-picks { border-radius: 12px; overflow: hidden; margin-top: 8px; }
 .fd-nr { display: flex; justify-content: space-between; padding: 5px 0; font-size: 14px; border-bottom: 1px solid var(--line); }
 .fd-nr span { color: var(--text-2); }
+.fd-burncard .fd-bb { margin: 6px 0 10px; }
+.fd-bb-top { display: flex; justify-content: space-between; font-size: 14px; }
+.fd-bb-track { height: 10px; border-radius: 6px; background: var(--surface-2); margin: 4px 0 2px; overflow: hidden; }
+.fd-bb-track i { display: block; height: 100%; border-radius: 6px; }
+.fd-bb-track i.base { background: var(--muted); opacity: .55; }
+.fd-bb-track i.real { background: var(--s1); }
+.fd-bb small, .fd-breakdown .fd-nr small { color: var(--muted); font-size: 12px; }
+.fd-breakdown .fd-nr span small { display: block; }
+.fd-breakdown .fd-nr b small.up { color: var(--good-text); }
+.fd-breakdown .fd-nr b small.down { color: var(--danger); }
+.fd-breakdown .fd-nr.muted span, .fd-breakdown .fd-nr.muted b { color: var(--muted); }
+.fd-breakdown .fd-nr.total { border-bottom: 0; font-weight: 700; }
+.fd-breakdown .fd-nr.total span { color: var(--text); }
 .fd-searchrow { display: flex; gap: 8px; align-items: center; margin: 10px 0 8px; }
 .fd-searchrow .h-search { flex: 1; margin: 0; }
 .fd-ing { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
