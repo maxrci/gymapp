@@ -31,6 +31,36 @@ function check(force = false) {
   reg.update().catch(() => {});
 }
 
+// Knopf „Nach Update suchen“ (Einstellungen → Hilfe & Feedback): sofort prüfen und bei neuer Version neu laden.
+// Ergebnis: 'current' (schon neueste), 'updating' (lädt gleich neu) oder 'offline'
+const reloadNow = () => {
+  if (reloading) return;
+  reloading = true;
+  try { sessionStorage.setItem('gym-updated', '1'); } catch { /* egal */ }
+  location.reload();
+};
+export async function updateNow() {
+  if (!navigator.onLine) return 'offline';
+  if (!reg) { reloadNow(); return 'updating'; }
+  lastCheck = Date.now();
+  await reg.update();
+  const nw = reg.installing || reg.waiting;
+  if (!nw) return 'current';
+  // der neue Service Worker übernimmt selbst (skipWaiting) – dann neu laden, spätestens nach 10 s
+  navigator.serviceWorker.addEventListener('controllerchange', reloadNow, { once: true });
+  setTimeout(reloadNow, 10000);
+  return 'updating';
+}
+// Notlösung, falls ein Gerät an einer alten Version hängt: App-Dateien verwerfen und frisch laden.
+// Daten (IndexedDB, Anmeldung, Einstellungen) bleiben unberührt.
+export async function hardReload() {
+  if (!navigator.onLine) return false;
+  try { for (const r of await navigator.serviceWorker?.getRegistrations?.() || []) await r.unregister(); } catch { /* egal */ }
+  try { for (const k of await caches.keys()) if (k.startsWith('gymlog-')) await caches.delete(k); } catch { /* egal */ }
+  reloadNow();
+  return true;
+}
+
 export function initUpdates() {
   if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
   const hadController = !!navigator.serviceWorker.controller;

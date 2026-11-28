@@ -42,7 +42,7 @@ export function xpScore({ sums, goal = 3, results = [], prs = null, P = XP_DEFAU
   const perDay = new Map();
   for (const s of el) {
     if (s.start < from || s.start >= to) continue;
-    if (sumIsWorkout(s)) { // reine Mobility-Einheiten (ab 30.11.2026) bringen nur Minuten-EP
+    if (sumIsWorkout(s)) { // reine Mobility-Einheiten (ab 23.11.2026) bringen nur Minuten-EP
       const k = dayKey(s.start);
       const c = perDay.get(k) || 0;
       perDay.set(k, c + 1);

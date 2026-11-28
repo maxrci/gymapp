@@ -5,6 +5,7 @@ import { icon, formDialog, confirmDialog, toast, sheet } from '../ui.js';
 import { esc, num, fmtVolume, fmtDate, fmtClock, fmtRelDay, DAY, sum } from '../utils.js';
 import { importCSVFlow, exportCSV, exportBackup, restoreBackup, routinesFromHistory } from '../actions.js';
 import { APP_VERSION } from '../version.js';
+import { updateNow, hardReload } from '../update.js';
 import { applyTheme, ACCENTS } from '../theme.js';
 import { profileStats } from '../gamification.js';
 import { fighterSVG } from '../fighter.js';
@@ -107,6 +108,8 @@ export function profileView({ section = '' } = {}) {
       <div class="set-group">
         ${row('onboarding', 'info', 'Einführung ansehen')}
         ${row('tickets', 'note', 'Wünsche & Fehler melden', ticketBadge())}
+        ${row('update', 'sync', 'Nach Update suchen', `v${APP_VERSION}`)}
+        ${row('hardreload', 'download', 'Zwischenspeicher leeren', 'falls ein Update hängt')}
       </div>
       <div class="list-label">Über</div>
       <div class="card about">
@@ -184,6 +187,21 @@ export function profileView({ section = '' } = {}) {
       garmin: () => openGarmin(),
       steps: () => openSteps(),
       onboarding: () => showOnboarding(),
+      update: async (el) => {
+        const v = el.querySelector('.si-v');
+        if (v) v.textContent = 'Suche…';
+        try {
+          const r = await updateNow();
+          if (r === 'current') toast(`Du hast schon die neueste Version (v${APP_VERSION})`);
+          else if (r === 'offline') toast('Keine Verbindung – bitte später nochmal');
+          else toast('Neue Version wird geladen…');
+        } catch { toast('Update-Suche hat nicht geklappt – „Zwischenspeicher leeren“ hilft meistens'); }
+        if (v) v.textContent = `v${APP_VERSION}`;
+      },
+      hardreload: async () => {
+        if (!(await confirmDialog('App-Dateien neu laden? Deine Daten, Einstellungen und die Anmeldung bleiben erhalten.', 'Neu laden'))) return;
+        if (!(await hardReload())) toast('Keine Verbindung – ohne Internet lieber nicht leeren');
+      },
       soundtest: () => {
         if (!testPrSound()) return toast('Audio wird auf diesem Gerät nicht unterstützt');
         if (/iPhone|iPad/.test(navigator.userAgent)) toast('Nichts zu hören? Lautlos-Schalter am iPhone prüfen – im Lautlos-Modus spielt iOS keine App-Sounds ab.', 5000);

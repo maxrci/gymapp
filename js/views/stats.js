@@ -3,7 +3,7 @@ import {
   idx, RANGES, rangeBounds, inRange, bucketize, autoUnit, weekStreaks, trend, sessionMetric,
   repRanges, setTypeDist, primaryMetric, buckets,
 } from '../stats.js';
-import { cardioSpeed } from '../compete.js';
+import { cardioSpeed, isWorkout } from '../compete.js';
 import { MUSCLES } from '../library.js';
 import { lineChart, barChart, heatmap, hbars, stackedBars, radarChart, legend, SERIES, HEAT } from '../charts.js';
 import { bodyMap, mountBodyMaps } from '../bodymap.js';
@@ -258,7 +258,7 @@ function overview() {
       <div class="kpi mini"><small>Arbeitssätze</small><b>${num(a.sets, 0)}</b></div>
       <div class="kpi mini"><small>Wiederholungen</small><b>${fmtCompact(a.reps)}</b></div>
       <div class="kpi mini"><small>Ø Dauer</small><b>${fmtDurShort(a.n ? a.dur / a.n : 0)}</b></div>
-      <div class="kpi mini"><small>${unit === 'day' ? 'Wochenziel' : 'Ø pro Woche'}</small><b>${unit === 'day' ? `${a.n}/${state.settings.weekGoal}` : num(a.n / weeks, 1)}</b></div>
+      <div class="kpi mini"><small>${unit === 'day' ? 'Wochenziel' : 'Ø pro Woche'}</small><b>${unit === 'day' ? `${cur.filter(isWorkout).length}/${state.settings.weekGoal}` : num(a.n / weeks, 1)}</b></div>
       <div class="kpi mini"><small>Aktuelle Serie</small><b>${st.current} Wo.</b></div>
       <div class="kpi mini"><small>Längste Serie</small><b>${st.longest} Wo.</b></div>
       <div class="kpi mini"><small>Trainingstage</small><b>${num(st.days, 0)}</b></div>

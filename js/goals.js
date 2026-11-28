@@ -57,7 +57,7 @@ function goalValues(wk = startOfWeek(Date.now())) {
     .flatMap((x) => x.sessions.filter((s) => ids.has(s.wid)));
   const value = (g) => {
     switch (g.type) {
-      case 'workouts': return week.filter(isWorkout).length; // reine Mobility zählt nicht (ab 30.11.2026)
+      case 'workouts': return week.filter(isWorkout).length; // reine Mobility zählt nicht (ab 23.11.2026)
       case 'days': return new Set(week.map((w) => startOfDay(w.start))).size;
       case 'volume': return sum(week, (w) => wStats.get(w.id).volume);
       case 'sets': return sum(week, (w) => wStats.get(w.id).sets);

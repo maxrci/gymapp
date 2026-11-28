@@ -9,6 +9,7 @@ import { fighterFx } from '../fighter.js';
 import { nav } from '../nav.js';
 import { profileStats, achievements, STAGES } from '../gamification.js';
 import { weeklyGoals, openGoalEditor } from '../goals.js';
+import { isWorkout } from '../compete.js';
 import { aiOn, nextWorkout } from '../ai.js';
 import { openAvatarEditor } from '../avatar.js';
 import { coachOn, goalW, goalC, bodyComplete, ALT } from '../coach/core.js';
@@ -76,6 +77,7 @@ export function homeView() {
   const now = Date.now();
   const wk = startOfWeek(now);
   const thisWeek = ws.filter((w) => w.start >= wk);
+  const weekWorkouts = thisWeek.filter(isWorkout).length; // reine Mobility zählt nicht fürs Wochenziel
   const days = new Set(thisWeek.map((w) => weekday(w.start)));
   const vol = thisWeek.reduce((a, w) => a + (wStats.get(w.id)?.volume || 0), 0);
   const dur = thisWeek.reduce((a, w) => a + (wStats.get(w.id)?.duration || 0), 0);
@@ -164,11 +166,11 @@ export function homeView() {
     ${hero}
     ${ws.length ? `<section class="card week-card">
       <div class="week-top">
-        <div><small>Diese Woche</small><div class="week-count"><b>${thisWeek.length}</b><span>/ ${goal} Workouts</span></div></div>
+        <div><small>Diese Woche</small><div class="week-count"><b>${weekWorkouts}</b><span>/ ${goal} Workouts</span></div></div>
         <div class="week-meta col"><span>${icon('weight', 'xs')} ${fmtVolume(vol)}</span><span>${icon('clock', 'xs')} ${fmtDurShort(dur)}</span>${stepsOn() != null ? `<span>${icon('heart', 'xs')} ${num(stepsOn(), 0)} Schritte</span>` : ''}</div>
       </div>
       <div class="week-dots">${WEEKDAYS.map((d, i) => `<div class="wd ${days.has(i) ? 'on' : ''} ${i === today ? 'today' : ''}"><i>${days.has(i) ? icon('check') : ''}</i><span>${d}</span></div>`).join('')}</div>
-      <div class="week-bar"><i style="width:${Math.min(100, (thisWeek.length / goal) * 100)}%"></i></div>
+      <div class="week-bar"><i style="width:${Math.min(100, (weekWorkouts / goal) * 100)}%"></i></div>
       ${alert}
       ${planList(plan, today)}
     </section>` : plan?.sessions.length ? `<section class="card week-card">${planList(plan, today)}</section>` : ''}

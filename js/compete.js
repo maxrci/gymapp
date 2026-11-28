@@ -53,9 +53,9 @@ export const exKey = (n) => String(n || '').toLowerCase().replace(/ä/g, 'a').re
 // Pilates ist ein Workout (weder Mobility noch Cardio), Yoga bleibt Mobility
 export const MOBILITY_RE = /mobility|dehn|stretch|yoga|faszien|beweglich/i;
 export const PILATES_RE = /pilates/i;
-// Ab Montag, 30.11.2026 zählen reine Mobility-Einheiten nicht mehr als Workout (Wochenziel, Streak, Workout-EP,
-// Challenges). Ältere Einheiten bleiben, wie sie waren – niemand verliert rückwirkend Streak-Wochen oder EP.
-export const MOB_RULE_FROM = new Date(2026, 10, 30).getTime();
+// Ab Montag, 23.11.2026 (Beginn der Woche, in der die Regel kam) zählen reine Mobility-Einheiten nicht mehr als
+// Workout (Wochenziel, Streak, Workout-EP, Challenges). Ältere Wochen bleiben, wie sie waren.
+export const MOB_RULE_FROM = new Date(2026, 10, 23).getTime();
 export const mobilityOnly = (names) => names.length > 0 && names.every((n) => MOBILITY_RE.test(n));
 // Workout-Objekt (App) bzw. Zusammenfassung (Arena) zählt als Workout?
 export const isWorkout = (w) => w.start < MOB_RULE_FROM || !mobilityOnly((w.exercises || []).map((e) => e.name));
