@@ -79,12 +79,13 @@ export function openSteps() {
             <li>${creds ? 'Schlüssel erzeugt – unten kopieren.' : `<button class="btn primary sm" data-key>${cache.connected ? 'Neuen Schlüssel erzeugen' : 'Schlüssel erzeugen'}</button>`}</li>
             ${creds ? `<li>Adresse:<div class="st-copy"><code>${esc(creds.url)}</code>${copyBtn(creds.url, 'Kopieren')}</div></li>
             <li>Schlüssel:<div class="st-copy"><code>Bearer ${esc(creds.key)}</code>${copyBtn(`Bearer ${creds.key}`, 'Kopieren')}</div><small class="muted">Der Schlüssel kann nur Schritte melden und wird nur jetzt angezeigt.</small></li>` : ''}
-            <li>Öffne die App <b>Kurzbefehle</b> → <b>Kurzbefehle</b> → <b>+</b> und nenne ihn genau <b>„${SHORTCUT_NAME}“</b> (dann kann Gym ihn per Knopf starten).</li>
-            <li>Aktion <b>„Health-Samples suchen“</b>: Typ <b>Schritte</b>, Startdatum <b>ist heute</b>.</li>
+            <li>Öffne die App <b>Kurzbefehle</b>, unten den Tab <b>Kurzbefehle</b> (nicht Automation) → <b>+</b>. Oben auf den Namen tippen → <b>Umbenennen</b> → genau <b>„${SHORTCUT_NAME}“</b>. Automationen haben keinen Namen – deshalb braucht es diesen eigenen Kurzbefehl.</li>
+            <li>Aktion <b>„Health-Samples suchen“</b>: Typ <b>Schritte</b>, Startdatum <b>ist heute</b>, darunter <b>Gruppieren nach: Tag</b>. Das ist wichtig, wenn du iPhone und Apple Watch hast: sonst werden die Schritte beider Geräte addiert.</li>
             <li>Aktion <b>„Statistiken berechnen“</b> → <b>Summe</b>.</li>
             <li>Aktion <b>„Inhalte von URL abrufen“</b>: Adresse von oben einfügen, Methode <b>POST</b>, Header <b>Authorization</b> = Schlüssel von oben, Hauptteil <b>JSON</b> mit Feld <b>steps</b> = <i>Statistiken</i>.</li>
-            <li><b>Automatisch über den Tag:</b> Kurzbefehle → <b>Automation</b> → <b>+</b> → <b>Tageszeit</b> → <b>Sofort ausführen</b> → Aktion <b>„Kurzbefehl ausführen“: ${SHORTCUT_NAME}</b>. Das für mehrere Uhrzeiten anlegen, z. B. <b>10, 13, 16, 19, 22 Uhr und 23:55</b> – je öfter, desto aktueller dein Kalorienziel. Die Meldung um 23:55 macht den Tag komplett.</li>
-            <li>Fertig. Zum Testen den Kurzbefehl einmal antippen – hier erscheinen dann die Schritte.</li>
+            <li><b>Automatisch über den Tag:</b> Tab <b>Automation</b> → <b>+</b> → <b>Tageszeit</b> → <b>Sofort ausführen</b> → einzige Aktion <b>„Kurzbefehl ausführen“ → ${SHORTCUT_NAME}</b>. Das für mehrere Uhrzeiten anlegen, z. B. <b>10, 13, 16, 19, 22 Uhr und 23:55</b>. Jede Meldung ersetzt die vorherige des Tages – es wird nichts doppelt gezählt.</li>
+            <li><b>Schon eine Automation mit den Aktionen?</b> Lege den Kurzbefehl wie oben an, öffne dann die Automation, lösche dort die drei Aktionen und füge stattdessen „Kurzbefehl ausführen“ → ${SHORTCUT_NAME} ein.</li>
+            <li>Fertig. Zum Testen den Kurzbefehl einmal antippen – hier erscheinen dann die Schritte. Vergleiche die Zahl mit der Health-App: ist sie deutlich höher, fehlt „Gruppieren nach: Tag“.</li>
           </ol>
         </section>
         <p class="footnote">Schritte fließen in deinen Kalorienverbrauch ein. Sie sind privat und werden nicht mit deiner Gruppe geteilt. Auf Android geht dasselbe mit einer Automatisierungs-App, die eine Web-Anfrage senden kann.</p>
