@@ -4,6 +4,7 @@ import { state, exerciseMeta } from './store.js';
 import { bwAt, bwLog, bwKey } from './body.js';
 import { e1rm, startOfWeek, startOfMonth, addDays, addMonths, DAY, linreg, startOfDay } from './utils.js';
 import { cardioKind, cardioSpeed, speedRecord, isWorkout } from './compete.js';
+import { streakAllFrom, goalsMissing } from './goals.js';
 
 let cache = { key: null, data: null };
 
@@ -258,11 +259,17 @@ export function weekStreaks() {
     const k = startOfWeek(w.start);
     counts.set(k, (counts.get(k) || 0) + 1);
   }
-  const ok = (k) => (counts.get(k) || 0) >= goal;
+  // „Alle Ziele“ (Wochenziele-Editor): ab streakAll braucht eine Woche zusätzlich alle anderen Ziele
+  const allFrom = streakAllFrom();
+  const allMemo = new Map();
+  const allMet = (k) => { if (!allMemo.has(k)) allMemo.set(k, !goalsMissing(k).length); return allMemo.get(k); };
+  const ok = (k) => (counts.get(k) || 0) >= goal && (!allFrom || k < allFrom || allMet(k));
   const prevWeek = (k) => startOfWeek(addDays(k, -3));
   const nowWeek = startOfWeek(Date.now());
   const thisCount = counts.get(nowWeek) || 0;
-  const thisDone = thisCount >= goal;
+  const thisDone = ok(nowWeek);
+  // offene Ziele außer dem Workout-Ziel (nur bei „Alle Ziele“)
+  const missing = allFrom && nowWeek >= allFrom ? goalsMissing(nowWeek).filter((g) => g.type !== 'workouts').map((g) => g.title) : [];
   let cur = thisDone ? 1 : 0;
   let w = prevWeek(nowWeek);
   while (ok(w)) { cur++; w = prevWeek(w); }
@@ -279,7 +286,7 @@ export function weekStreaks() {
   const wd = (new Date().getDay() + 6) % 7;
   return {
     current: cur, longest, goal, goalWeeks, weeks: counts.size, days: days.size,
-    thisCount, thisDone, needed: Math.max(0, goal - thisCount), daysLeft: 7 - wd,
+    thisCount, thisDone, needed: Math.max(0, goal - thisCount), daysLeft: 7 - wd, missing,
   };
 }
 

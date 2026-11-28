@@ -89,6 +89,7 @@ export function homeView() {
   let alert = '';
   if (ws.length) {
     if (st.thisDone) alert = `<div class="streak-alert ok">${icon('check', 'xs')} Wochenziel erreicht – deine Streak wächst auf <b>${st.current}</b> Wochen!</div>`;
+    else if (!st.needed && st.missing.length) alert = `<div class="streak-alert info">${icon('flame', 'xs')} Workouts geschafft – für die Streak fehlt noch: <b>${esc(st.missing.join(', '))}</b>.</div>`;
     else if (st.needed > st.daysLeft) alert = `<div class="streak-alert lost">${icon('x', 'xs')} Diese Woche ist das Ziel nicht mehr erreichbar (${st.thisCount}/${goal}). Nächste Woche neu angreifen!</div>`;
     else if (st.needed === st.daysLeft) alert = `<div class="streak-alert danger">${icon('flame', 'xs')} Streak in Gefahr! Noch <b>${st.needed}</b> Workout${st.needed > 1 ? 's' : ''} in ${st.daysLeft} Tag${st.daysLeft > 1 ? 'en' : ''} – jeden Tag zählt.</div>`;
     else alert = `<div class="streak-alert info">${icon('flame', 'xs')} Noch <b>${st.needed}</b> Workout${st.needed > 1 ? 's' : ''} in ${st.daysLeft} Tagen, um deine Streak zu halten.</div>`;

@@ -42,10 +42,15 @@ export function goalTitle(g) {
   return T.label;
 }
 
-export function weeklyGoals() {
+// Streak-Regel: nur das Workout-Ziel (Standard) oder alle Wochenziele. streakAll = Wochenanfang, ab dem „alle“ gilt –
+// frühere Wochen zählen weiter nur mit dem Workout-Ziel, damit beim Umschalten keine Streak rückwirkend wegfällt.
+export const streakAllFrom = () => Number(state.settings.streakAll) || 0;
+
+// Stand aller Ziele für die Woche ab wk (Standard: laufende Woche)
+function goalValues(wk = startOfWeek(Date.now())) {
   const { asc, wStats, ex } = idx();
-  const wk = startOfWeek(Date.now());
-  const week = asc.filter((w) => w.start >= wk);
+  const end = startOfWeek(wk + 10 * 864e5);
+  const week = asc.filter((w) => w.start >= wk && w.start < end);
   const ids = new Set(week.map((w) => w.id));
   const isMob = (w) => w.exercises.some((e) => e.name === 'Mobility');
   const cardioSessions = [...ex.values()].filter((x) => x.type === 'cardio' || (x.type === 'duration' && x.name !== 'Mobility'))
@@ -72,9 +77,12 @@ export function weeklyGoals() {
     const v = value(g);
     const shown = Math.min(v, g.target);
     const text = T.fmt ? `${T.fmt(shown)} / ${T.fmt(g.target)}` : `${num(shown, T.dec || 0)} / ${num(g.target, T.dec || 0)} ${T.unit}`;
-    return { ...g, title: goalTitle(g), icon: T.icon, value: v, fmt: f, text, streak: g.type === 'workouts' };
+    return { ...g, title: goalTitle(g), icon: T.icon, value: v, fmt: f, text, streak: g.type === 'workouts' || !!streakAllFrom() };
   });
 }
+export const weeklyGoals = () => goalValues();
+// Offene Ziele einer Woche (leer = alle erreicht)
+export const goalsMissing = (wk) => goalValues(wk).filter((g) => g.value < g.target);
 
 // ---------- Bearbeiten ----------
 async function save(list) {
@@ -107,14 +115,17 @@ export function openGoalEditor() {
     o.innerHTML = `
       <div class="panel-head"><button class="icon-btn" data-close>${icon('x')}</button><div class="panel-title">Wochenziele</div><span style="width:40px"></span></div>
       <div class="panel-body">
-        <p class="footnote">Lege fest, was du jede Woche schaffen willst. Das Workout-Ziel zählt für deine Killstreak.</p>
+        <p class="footnote">Lege fest, was du jede Woche schaffen willst.</p>
+        <div class="list-label">Für die Streak zählt</div>
+        <div class="chips"><button class="chip ${streakAllFrom() ? '' : 'on'}" data-sall="0">Nur das Workout-Ziel</button><button class="chip ${streakAllFrom() ? 'on' : ''}" data-sall="1">Alle Ziele</button></div>
+        <p class="footnote">${streakAllFrom() ? `Seit ${new Date(streakAllFrom()).toLocaleDateString('de-DE')} wächst die Streak nur in Wochen, in denen du alle Ziele erreichst. Frühere Wochen bleiben, wie sie waren.` : 'Die Streak wächst in jeder Woche, in der du dein Workout-Ziel erreichst.'} Für EP und Arena zählt immer das Workout-Ziel.</p>
         <div class="set-group">
           ${list.map((g) => {
             const T = GOAL_TYPES[g.type];
             const f = T.fmt || ((v) => `${num(v, T.dec || 0)} ${T.unit}`);
             return `<div class="set-item goal-row">
               <span class="si-ic">${icon(T.icon)}</span>
-              <button class="si-l" data-edit="${esc(g.id)}"><b>${esc(goalTitle(g))}</b><small>${esc(f(g.target))} pro Woche${g.type === 'workouts' ? ' · Streak' : ''}</small></button>
+              <button class="si-l" data-edit="${esc(g.id)}"><b>${esc(goalTitle(g))}</b><small>${esc(f(g.target))} pro Woche${g.type === 'workouts' || streakAllFrom() ? ' · Streak' : ''}</small></button>
               ${g.type === 'workouts' ? '' : `<button class="icon-btn" data-del="${esc(g.id)}" aria-label="Löschen">${icon('trash')}</button>`}
             </div>`;
           }).join('')}
@@ -125,6 +136,14 @@ export function openGoalEditor() {
   draw();
   o.addEventListener('click', async (e) => {
     if (e.target.closest('[data-close]')) return o.close();
+    const sa = e.target.closest('[data-sall]');
+    if (sa) {
+      const on = sa.dataset.sall === '1';
+      if (on === !!streakAllFrom()) return;
+      if (on && !(await confirmDialog('Ab dieser Woche wächst die Streak nur, wenn du alle Wochenziele erreichst. Frühere Wochen bleiben, wie sie sind. Einschalten?', 'Einschalten'))) return;
+      await saveSettings({ streakAll: on ? startOfWeek(Date.now()) : null });
+      return draw();
+    }
     const ed = e.target.closest('[data-edit]');
     if (ed) {
       const g = list.find((x) => x.id === ed.dataset.edit);
