@@ -26,8 +26,9 @@ loadFood().then(() => { foodReady = true; });
 
 // Ziele und Verbrauch für einen Tag
 const kgNow = () => Number(state.settings.bodyweight) || 75;
-export function foodTargets(t = Date.now()) {
-  const n = bodyComplete() ? nutrition(coachOn() ? weekPlan() : null, t) : null;
+// plan: null = ohne geplante Einheiten (vergangene Tage in der Statistik, spart den Wochenplan pro Tag)
+export function foodTargets(t = Date.now(), plan) {
+  const n = bodyComplete() ? nutrition(coachOn() && plan !== null ? plan ?? weekPlan() : null, t) : null;
   const goal = Number(state.settings.foodGoal) || n?.kcal || null;
   // Schritte bekannt? Dann Grundumsatz × 1,2 (sitzend) + Schritte statt pauschalem Alltagsfaktor
   const st = stepsOn(dayId(t));
@@ -77,6 +78,7 @@ export function foodView() {
     ${meals}
     ${d.entries.length ? `<section class="card fd-more"><div class="card-title">Alle Nährwerte</div>${NUTRIENTS.map(([k, l, u, dec]) => `<div class="fd-nr"><span>${l}</span><b>${num(tot[k], dec)} ${u}</b></div>`).join('')}</section>` : ''}
     <div class="set-group">
+      <a class="set-item" href="#/stats/food"><span class="si-ic">${icon('chart')}</span><span class="si-l">Statistik</span>${icon('right', 'muted')}</a>
       <button class="set-item" data-act="dishes"><span class="si-ic">${icon('layers')}</span><span class="si-l">Meine Gerichte & Produkte</span>${icon('right', 'muted')}</button>
       <button class="set-item" data-act="goal"><span class="si-ic">${icon('target')}</span><span class="si-l">Kalorienziel</span><span class="si-v">${state.settings.foodGoal ? `${num(state.settings.foodGoal, 0)} kcal` : T.n ? 'vom Coach' : 'nicht gesetzt'}</span>${icon('right', 'muted')}</button>
     </div>

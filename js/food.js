@@ -16,13 +16,17 @@ export const dayStart = (id) => { const [y, m, d] = id.split('-').map(Number); r
 
 const days = new Map();
 let loaded = null;
+let loadDone = false;
 export function loadFood() {
   loaded ??= db.getAll('kv').then((rows) => {
     for (const r of rows) if (typeof r.key === 'string' && r.key.startsWith('food:') && r.value?.day) days.set(r.value.day, r.value);
-  }).catch(() => {});
+  }).catch(() => {}).finally(() => { loadDone = true; });
   return loaded;
 }
 export const getDay = (id) => days.get(id) || null;
+// für die Statistik: geladen? und alle Tage mit Einträgen
+export const foodLoaded = () => !!loaded && loadDone;
+export const allDays = () => [...days.values()].filter((d) => d.entries?.length).sort((a, b) => a.day.localeCompare(b.day));
 export const dayOf = (id) => days.get(id) || { day: id, entries: [] };
 
 async function putDay(d, sync = true) {

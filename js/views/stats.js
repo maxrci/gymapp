@@ -12,6 +12,7 @@ import { setLoad } from '../stats.js';
 import { rel, relSwitch, relClick, relAvailable, fmtRel } from '../body.js';
 import { e1rm, addDays } from '../utils.js';
 import { aiOn } from '../ai.js';
+import { foodStats } from './statsFood.js';
 import { pageHead, kpi, prValue, prLabel, emptyState, fmtSpeed } from '../components.js';
 import { icon, chips } from '../ui.js';
 import {
@@ -19,7 +20,7 @@ import {
   MONTHS, WEEKDAYS, weekday, startOfDay, DAY,
 } from '../utils.js';
 
-const TABS = [['overview', 'Übersicht'], ['strength', 'Kraft'], ['cardio', 'Cardio'], ['records', 'Rekorde'], ['balance', 'Balance']];
+const TABS = [['overview', 'Übersicht'], ['strength', 'Kraft'], ['cardio', 'Cardio'], ['food', 'Ernährung'], ['records', 'Rekorde'], ['balance', 'Balance']];
 // Alte Tabs (Volumen, Kalender) sind jetzt Abschnitte der Übersicht – Link springt dorthin
 const TAB_ALIAS = { volume: 'overview', calendar: 'overview' };
 const TAB_ANCHOR = { volume: 'stats-volume', calendar: 'stats-calendar' };
@@ -64,7 +65,7 @@ function filters() {
 const moreDivider = (id, title, sub = '') => `<h2 class="section-title stats-more" id="${id}">${title}${sub ? ` <small class="muted">${sub}</small>` : ''}</h2>`;
 
 export function statsView({ tab = 'overview' }) {
-  if (!state.workouts.length) {
+  if (!state.workouts.length && !(tab === 'food' && state.settings.food)) {
     return { html: pageHead('Statistik') + emptyState('chart', 'Noch keine Daten', 'Importiere deine Workouts oder starte dein erstes Training, um Statistiken zu sehen.', '<a class="btn primary" href="#/profile">Zum Import</a>') };
   }
   const anchor = TAB_ANCHOR[tab];
@@ -72,10 +73,11 @@ export function statsView({ tab = 'overview' }) {
   lastTab = tab;
   tab = TAB_ALIAS[tab] || tab;
   // Balance (Auffälligkeiten) gibt es nur im AI-Mode
-  const tabList = TABS.filter(([k]) => k !== 'balance' || aiOn());
+  // Ernährung nur, wenn das Tracking an ist
+  const tabList = TABS.filter(([k]) => (k !== 'balance' || aiOn()) && (k !== 'food' || state.settings.food));
   if (!tabList.some(([k]) => k === tab)) tab = 'overview';
   const tabs = `<div class="tabs scroll">${tabList.map(([k, l]) => `<a class="tab ${k === tab ? 'on' : ''}" href="#/stats/${k}">${l}${k === 'balance' ? ' <span class="ai-badge xs">AI</span>' : ''}</a>`).join('')}</div>`;
-  const views = { overview, strength, cardio, balance, records };
+  const views = { overview, strength, cardio, balance, records, food: foodStats };
   const v = (views[tab] || overview)();
   return {
     html: `${pageHead('Statistik')}${tabs}${v.html}`,
