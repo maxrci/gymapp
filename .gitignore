@@ -9,3 +9,6 @@ tools/node_modules/
 data/
 .env
 *.db
+
+# Ticket-Pläne (Inhalte von Freunden, nicht veröffentlichen)
+tickets/

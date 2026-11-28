@@ -4,6 +4,10 @@
 //   node server/cli.js passwd <benutzer> [passwort]         Passwort neu setzen
 //   node server/cli.js users                                alle Nutzer anzeigen
 //   node server/cli.js backup [Datei]                       Datenbank-Sicherung schreiben
+//   node server/cli.js tickets [status|all] [--json]        Tickets anzeigen (Standard: offen + in Arbeit)
+//   node server/cli.js ticket <id>                          ein Ticket mit Kommentaren
+//   node server/cli.js ticket-status <id> <status>          open | progress | done | rejected
+//   node server/cli.js ticket-comment <id> "Text"           Kommentar als Admin schreiben
 // Ohne Passwort wird ein gut lesbares Zufallspasswort erzeugt (z. B. „kraft-tiger-4827“).
 
 import { config } from './server.js';
@@ -38,6 +42,15 @@ function warnUrl() {
 }
 const die = (m) => { console.error(m); D.close(); process.exit(1); };
 const findUser = (u) => D.get('SELECT * FROM users WHERE username = ?', normUser(u)) || D.get('SELECT * FROM users WHERE lower(name) = lower(?)', u) || die(`Kein Nutzer „${u}“ gefunden.`);
+// Ticket per ID oder eindeutigem ID-Anfang finden
+const findTicket = (id) => {
+  if (!id) die('Ticket-ID fehlt (siehe: tickets).');
+  const t = D.get('SELECT * FROM tickets WHERE id = ?', id);
+  if (t) return t;
+  const m = D.all('SELECT * FROM tickets WHERE id LIKE ?', `${id.replace(/[%_]/g, '')}%`);
+  if (m.length === 1) return m[0];
+  return die(m.length ? `ID „${id}“ ist nicht eindeutig.` : `Kein Ticket „${id}“ gefunden.`);
+};
 
 switch (cmd) {
   case 'admin':
@@ -97,7 +110,49 @@ switch (cmd) {
     console.log(`Sicherung geschrieben: ${file}`);
     break;
   }
+  case 'tickets': { // Tickets lesen, z. B. für Claude: tickets --json  /  tickets all
+    const json = args.includes('--json');
+    const st = args.find((a) => !a.startsWith('--')) || 'active';
+    const where = st === 'all' ? '' : st === 'active' ? "WHERE status IN ('open', 'progress')" : 'WHERE status = ?';
+    const rows = D.all(`SELECT t.*, (SELECT COUNT(*) FROM ticket_votes v WHERE v.ticket_id = t.id) AS votes FROM tickets t ${where} ORDER BY votes DESC, created`, ...(where.includes('?') ? [st] : []));
+    if (json) {
+      const comments = D.all('SELECT ticket_id, author, body, created FROM ticket_comments ORDER BY created');
+      console.log(JSON.stringify(rows.map((t) => ({ id: t.id, type: t.type, status: t.status, title: t.title, body: t.body, author: t.author, device: t.device, votes: t.votes,
+        created: new Date(t.created).toISOString(), updated: new Date(t.updated).toISOString(),
+        comments: comments.filter((c) => c.ticket_id === t.id).map((c) => ({ author: c.author, body: c.body, created: new Date(c.created).toISOString() })) })), null, 2));
+      break;
+    }
+    if (!rows.length) console.log('Keine Tickets.');
+    for (const t of rows) console.log(`${t.id}  ${t.type.padEnd(4)}  ${t.status.padEnd(8)}  ${String(t.votes).padStart(2)}▲  ${t.title}  (${t.author}, ${new Date(t.created).toLocaleDateString('de-DE')})`);
+    break;
+  }
+  case 'ticket': {
+    const t = findTicket(args[0]);
+    console.log(`\n${t.title}\n${'-'.repeat(Math.min(60, t.title.length))}\nID: ${t.id}   Typ: ${t.type}   Status: ${t.status}   von ${t.author}, ${new Date(t.created).toLocaleString('de-DE')}${t.device ? `\nGerät: ${t.device}` : ''}\n\n${t.body || '(kein Text)'}\n`);
+    for (const c of D.all('SELECT author, body, created FROM ticket_comments WHERE ticket_id = ? ORDER BY created', t.id)) console.log(`> ${c.author} (${new Date(c.created).toLocaleString('de-DE')}): ${c.body}`);
+    break;
+  }
+  case 'ticket-status': {
+    const [id, st] = args;
+    if (!['open', 'progress', 'done', 'rejected'].includes(st)) die('Aufruf: ticket-status <id> open|progress|done|rejected');
+    const t = findTicket(id);
+    D.run('UPDATE tickets SET status = ?, updated = ? WHERE id = ?', st, Date.now(), t.id);
+    console.log(`„${t.title}“: ${t.status} → ${st}`);
+    break;
+  }
+  case 'ticket-comment': {
+    const [id, ...rest] = args;
+    const text = rest.join(' ').trim().slice(0, 2000);
+    if (!text) die('Aufruf: ticket-comment <id> "Text"');
+    const t = findTicket(id);
+    const admin = D.get("SELECT id, name FROM users WHERE role = 'admin' ORDER BY created LIMIT 1") || die('Kein Admin-Konto vorhanden.');
+    const now = Date.now();
+    D.run('INSERT INTO ticket_comments (id, ticket_id, user_id, author, body, created) VALUES (?, ?, ?, ?, ?, ?)', newId(), t.id, admin.id, admin.name, text, now);
+    D.run('UPDATE tickets SET updated = ? WHERE id = ?', now, t.id);
+    console.log(`Kommentar zu „${t.title}“ gespeichert (als ${admin.name}).`);
+    break;
+  }
   default:
-    console.log('Befehle:\n  admin "Name" [benutzer] [passwort]\n  add "Name" [benutzer] [passwort]\n  passwd <benutzer> [passwort]\n  users\n  backup [Datei]');
+    console.log('Befehle:\n  admin "Name" [benutzer] [passwort]\n  add "Name" [benutzer] [passwort]\n  passwd <benutzer> [passwort]\n  users\n  backup [Datei]\n  tickets [open|progress|done|rejected|all] [--json]\n  ticket <id>\n  ticket-status <id> <status>\n  ticket-comment <id> "Text"');
 }
 D.close();
