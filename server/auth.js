@@ -79,14 +79,17 @@ export function login(D, username, password, deviceName) {
   return { token: newDevice(D, user.id, deviceName), user };
 }
 
-export function authenticate(D, header) {
+export function authenticate(D, header, oldApp = null) {
   const m = /^Bearer ([A-Za-z0-9_-]{20,})$/.exec(header || '');
   if (!m) return null;
   const dev = D.get('SELECT * FROM devices WHERE token_hash = ?', sha(m[1]));
   if (!dev) return null;
   const user = D.get('SELECT * FROM users WHERE id = ? AND disabled = 0', dev.user_id);
   if (!user) return null;
-  if (Date.now() - dev.last_seen > 60000) D.run('UPDATE devices SET last_seen = ? WHERE id = ?', Date.now(), dev.id);
+  // oldApp: Anfrage kommt von der alten Adresse (GitHub Pages) – fürs Admin-Dashboard „noch nicht umgezogen“
+  if (Date.now() - dev.last_seen > 60000 || (oldApp != null && !!dev.old_app !== oldApp)) {
+    D.run('UPDATE devices SET last_seen = ?, old_app = ? WHERE id = ?', Date.now(), oldApp == null ? dev.old_app : oldApp ? 1 : 0, dev.id);
+  }
   return { user, device: dev };
 }
 

@@ -87,8 +87,10 @@ Im Ordner `server/` liegt zusätzlich ein kleiner Server, den jede Freundesgrupp
 am einfachsten auf einem Raspberry Pi daheim. Der Server liefert die App selbst aus – **privat**: ohne Anmeldung
 gibt es nur die Login-Seite, der App-Code kommt erst nach dem Login (Cookie). Daten der Gruppe in SQLite (wenige MB).
 
-- **Umzug von GitHub Pages**: Die alte App zeigt „Gym zieht um“. Ein Tipp sichert alles (Workouts, Routinen,
-  Einstellungen, eigene Übungen) und öffnet die neue App mit einem Einmal-Link – ohne Passwort.
+- **Umzug von GitHub Pages**: Die alte App zeigt bei jedem Öffnen „Gym zieht um“, sichert alles (Workouts, Routinen,
+  Einstellungen, eigene Übungen) und zeigt einen Umzugs-Code zum Kopieren plus den Link zur neuen App. Der Code meldet
+  ohne Passwort an (24 h, bis zu 3 Geräte – Safari und die App vom Home-Bildschirm). Wer noch die alte App nutzt:
+  Admin-Dashboard → Nutzer (Abzeichen „alte App“) oder `bash deploy/cli.sh umzug`.
 - **Privates Repo auf dem Pi**: `bash deploy/private-repo.sh` richtet einen Lese-Schlüssel (Deploy Key) ein.
 - **Schutz**: Bremsen pro IP, Gerät und Benutzername, gefälschte `X-Forwarded-For` werden ignoriert,
   kleine Anfragen außer beim Abgleich.

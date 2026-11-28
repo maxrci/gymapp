@@ -3,6 +3,8 @@ import { esc, toast, fail, ask, prompt2, showOnce, fmtDate, fmtAgo } from './ui.
 
 let users = [], groups = [], q = '', open = new Set(), root;
 const lastSeen = (u) => Math.max(0, ...u.devices.map((d) => d.last_seen || 0));
+// Umzug: benutzt noch ein Gerät die alte App (GitHub Pages) in den letzten 30 Tagen?
+const oldApp = (u) => u.devices.some((d) => d.oldApp && d.last_seen > Date.now() - 30 * 864e5);
 
 const creds = (r, title) => showOnce(title, 'Diese Zugangsdaten werden nur jetzt angezeigt. Bitte sicher weitergeben.', [['Benutzername', r.username], ['Passwort', r.password], ['Adresse', r.server], ['Anmelde-Link', r.link]]);
 
@@ -16,11 +18,11 @@ function row(u) {
   const isOpen = open.has(u.id);
   const main = `<tr data-id="${esc(u.id)}" class="${u.disabled ? 'dim' : ''}">
     <td><b>${esc(u.name)}</b><br><small class="muted">@${esc(u.username || '–')}</small></td>
-    <td><span class="badge ${u.role === 'admin' ? 'acc' : ''}">${u.role === 'admin' ? 'Admin' : 'Mitglied'}</span>${u.disabled ? ' <span class="badge bad">gesperrt</span>' : ''}</td>
+    <td><span class="badge ${u.role === 'admin' ? 'acc' : ''}">${u.role === 'admin' ? 'Admin' : 'Mitglied'}</span>${u.disabled ? ' <span class="badge bad">gesperrt</span>' : ''}${oldApp(u) ? ' <span class="badge bad" title="Ein Gerät nutzt noch die alte App (GitHub Pages)">alte App</span>' : ''}</td>
     <td class="num">${u.workouts}</td><td>${fmtDate(u.created)}</td><td>${ls ? esc(fmtAgo(ls)) : 'nie'}</td>
     <td class="end"><button class="btn sm" data-act="toggle">${isOpen ? 'Schließen' : 'Verwalten'}</button></td></tr>`;
   if (!isOpen) return main;
-  const devs = u.devices.length ? u.devices.map((d) => `<li>${esc(d.name || 'Gerät')} <small class="muted">· zuletzt ${esc(fmtAgo(d.last_seen))} · seit ${fmtDate(d.created)}</small> <button class="btn sm" data-act="dev" data-dev="${esc(d.id)}">abmelden</button></li>`).join('') : '<li class="muted">Keine Geräte angemeldet</li>';
+  const devs = u.devices.length ? u.devices.map((d) => `<li>${esc(d.name || 'Gerät')}${d.oldApp ? ' <span class="badge bad">alte App</span>' : ''} <small class="muted">· zuletzt ${esc(fmtAgo(d.last_seen))} · seit ${fmtDate(d.created)}</small> <button class="btn sm" data-act="dev" data-dev="${esc(d.id)}">abmelden</button></li>`).join('') : '<li class="muted">Keine Geräte angemeldet</li>';
   return main + `<tr class="detail" data-id="${esc(u.id)}"><td colspan="6"><div class="actions">
     <button class="btn sm" data-act="pw">Passwort zurücksetzen</button>
     <button class="btn sm" data-act="rename">Umbenennen</button>

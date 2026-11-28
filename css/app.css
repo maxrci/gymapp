@@ -1763,6 +1763,14 @@ textarea[data-key] { width: 100%; box-sizing: border-box; font: 13px/1.4 ui-mono
 .move-panel { max-width: 460px; margin: 0 auto; padding-top: max(40px, env(safe-area-inset-top)); text-align: center; }
 .move-panel h2 { margin: 10px 0 6px; font-size: 26px; }
 .move-panel > p { color: var(--text-2); }
+.move-card { text-align: left; display: grid; gap: 14px; }
+.move-step { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: start; }
+.move-step > b { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #fff; font-size: 14px; }
+.move-step > div { display: grid; gap: 6px; min-width: 0; }
+.move-step span { font-weight: 700; }
+.move-step small { color: var(--text-2); font-size: 13px; line-height: 1.45; }
+.move-step small a { color: var(--accent); word-break: break-all; }
+.move-code { display: block; font: 600 13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); word-break: break-all; user-select: all; -webkit-user-select: all; }
 .move-panel .st-steps { text-align: left; margin: 16px 0; }
 .move-panel .btn { margin-top: 10px; }
 .move-body p { color: var(--text-2); font-size: 15px; }

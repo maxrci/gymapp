@@ -15,3 +15,11 @@ button { margin-top: 6px; font-size: 17px; font-weight: 700; padding: 14px; bord
 button:disabled { opacity: .6; }
 .err { color: #ff6b6b; margin: 0; font-size: 14px; }
 .hint { color: #777; font-size: 13px; margin-top: 18px; }
+.move { margin-top: 18px; }
+.move .row { display: grid; grid-template-columns: auto 1fr; gap: 8px; }
+.move .row button { margin-top: 0; }
+button.ghost { background: #1f1f1f; color: #ddd; border: 1px solid #333; }
+.or { display: flex; align-items: center; gap: 10px; color: #777; font-size: 13px; margin: 6px 0 2px; }
+.or::before, .or::after { content: ''; flex: 1; height: 1px; background: #2a2a2a; }
+.box > .move:first-of-type { margin-top: 0; margin-bottom: 18px; }
+.box > .move:first-of-type .or { display: none; }

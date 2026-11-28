@@ -217,6 +217,12 @@ export function openDb(dir) {
   // Migration (v3.18): Garmin nur für freigeschaltete Konten; Schlüssel bleibt auf dem Handy – alte gespeicherte löschen
   if (!cols.includes('garmin')) db.exec('ALTER TABLE users ADD COLUMN garmin INTEGER NOT NULL DEFAULT 0');
   db.exec("UPDATE garmin SET api_key = '', token = NULL, token_exp = 0 WHERE api_key <> '' OR token IS NOT NULL");
+  // Migration (v3.19): Umzugs-Codes (1 Tag, bis zu 3 Geräte) und welche App ein Gerät zuletzt benutzt hat (alt = GitHub Pages)
+  const tcols = db.prepare('PRAGMA table_info(transfers)').all().map((c) => c.name);
+  if (!tcols.includes('expires')) db.exec('ALTER TABLE transfers ADD COLUMN expires INTEGER NOT NULL DEFAULT 0');
+  if (!tcols.includes('uses')) db.exec('ALTER TABLE transfers ADD COLUMN uses INTEGER NOT NULL DEFAULT 0');
+  const dcols = db.prepare('PRAGMA table_info(devices)').all().map((c) => c.name);
+  if (!dcols.includes('old_app')) db.exec('ALTER TABLE devices ADD COLUMN old_app INTEGER NOT NULL DEFAULT 0');
   if (!cols.includes('prefs_updated')) db.exec('ALTER TABLE users ADD COLUMN prefs_updated INTEGER NOT NULL DEFAULT 0');
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_username ON users (username) WHERE username IS NOT NULL');
 

@@ -5,6 +5,7 @@
 //   node server/cli.js users                                alle Nutzer anzeigen
 //   node server/cli.js backup [Datei]                       Datenbank-Sicherung schreiben
 //   node server/cli.js garmin <benutzer> on|off              Garmin für ein Konto freischalten
+//   node server/cli.js umzug                                 wer nutzt noch die alte App (GitHub Pages)?
 //   node server/cli.js tickets [status|all] [--json]        Tickets anzeigen (Standard: offen + in Arbeit)
 //   node server/cli.js ticket <id>                          ein Ticket mit Kommentaren
 //   node server/cli.js ticket-status <id> <status>          open | progress | done | rejected
@@ -120,6 +121,24 @@ switch (cmd) {
     console.log(`Garmin für ${u.name}: ${onoff === 'on' ? 'freigeschaltet' : 'aus'}`);
     break;
   }
+  case 'umzug': { // wer nutzt noch die alte App (GitHub Pages)?
+    const rows = D.all(`SELECT u.name, u.username, d.name AS dev, d.old_app, d.last_seen FROM devices d JOIN users u ON u.id = d.user_id
+      WHERE u.disabled = 0 ORDER BY u.name, d.last_seen DESC`);
+    const by = new Map();
+    for (const r of rows) { const l = by.get(r.name) || []; l.push(r); by.set(r.name, l); }
+    const month = Date.now() - 30 * 864e5;
+    let n = 0;
+    for (const [name, l] of by) {
+      const old = l.filter((r) => r.old_app && r.last_seen > month);
+      if (!old.length) continue;
+      n++;
+      const neu = l.some((r) => !r.old_app && r.last_seen > Math.max(...old.map((o) => o.last_seen)) - 7 * 864e5);
+      console.log(`${name.padEnd(20)} alte App zuletzt ${new Date(Math.max(...old.map((o) => o.last_seen))).toLocaleDateString('de-DE')}${neu ? '  (neue App auch aktiv)' : '  ← noch nicht umgezogen'}`);
+    }
+    console.log(n ? `\n${n} Konto/Konten mit alter App in den letzten 30 Tagen.` : 'Niemand nutzt mehr die alte App (letzte 30 Tage).');
+    console.log('Hinweis: Erfasst wird das erst seit v3.19 – Geräte, die seitdem nichts abgeglichen haben, fehlen hier.');
+    break;
+  }
   case 'tickets': { // Tickets lesen, z. B. für Claude: tickets --json  /  tickets all
     const json = args.includes('--json');
     const st = args.find((a) => !a.startsWith('--')) || 'active';
@@ -163,6 +182,6 @@ switch (cmd) {
     break;
   }
   default:
-    console.log('Befehle:\n  admin "Name" [benutzer] [passwort]\n  add "Name" [benutzer] [passwort]\n  passwd <benutzer> [passwort]\n  users\n  backup [Datei]\n  garmin <benutzer> on|off\n  tickets [open|progress|done|rejected|all] [--json]\n  ticket <id>\n  ticket-status <id> <status>\n  ticket-comment <id> "Text"');
+    console.log('Befehle:\n  admin "Name" [benutzer] [passwort]\n  add "Name" [benutzer] [passwort]\n  passwd <benutzer> [passwort]\n  users\n  backup [Datei]\n  garmin <benutzer> on|off\n  umzug\n  tickets [open|progress|done|rejected|all] [--json]\n  ticket <id>\n  ticket-status <id> <status>\n  ticket-comment <id> "Text"');
 }
 D.close();

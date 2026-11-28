@@ -26,6 +26,12 @@
       <p class="err" id="err" hidden></p>
       <button type="submit" id="go">Anmelden</button>
     </form>
+    <form id="mv" class="move" autocomplete="off">
+      <div class="or"><span>oder</span></div>
+      <label><span>Umzugs-Code aus der alten App</span><input name="code" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Code einfügen"></label>
+      <div class="row"><button type="button" id="paste" class="ghost">Einfügen</button><button type="submit" id="mvgo">Mit Code anmelden</button></div>
+      <p class="err" id="mverr" hidden></p>
+    </form>
     <p class="hint">Noch kein Konto? Frag den Admin deiner Gruppe.</p>
   </main>
   <script src="js/login.js"></script>

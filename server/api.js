@@ -21,6 +21,8 @@ const parse = (s, d) => { try { return JSON.parse(s); } catch { return d; } };
 const KINDS = new Set(['workout', 'routine', 'ext', 'food']);
 const MAX_PREFS = 600000;
 const TRANSFER_TTL = 10 * 60000;
+const MOVE_TTL = 24 * 3600e3; // Umzugs-Code aus der alten App
+const MOVE_USES = 3;
 const BAD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 // Einstellungen: beliebige JSON-Struktur, aber ohne gefährliche Schlüssel und begrenzt in Tiefe/Länge
 function cleanPrefs(v, depth = 0) {
@@ -130,20 +132,26 @@ export function makeApi(D, cfg) {
   const setSession = (ctx, token) => ctx.cookie(`gym_s=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=34560000${secure(ctx.req) ? '; Secure' : ''}`);
   const clearSession = (ctx) => ctx.cookie(`gym_s=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure(ctx.req) ? '; Secure' : ''}`);
   // Umzug auf ein neues Gerät/eine neue Adresse ohne Passwort: angemeldetes Gerät holt einen Einmal-Code (10 Min.)
-  on('POST', '/api/transfer', 'user', ({ me }) => {
+  // move: Umzug von der alten App – Code gilt 1 Tag und für bis zu 3 Geräte (iPhone: Safari und App vom Home-Bildschirm
+  // haben getrennten Speicher, daher muss der Code zweimal funktionieren)
+  on('POST', '/api/transfer', 'user', ({ me, body }) => {
     const code = newToken();
-    D.run('DELETE FROM transfers WHERE created < ? OR user_id = ?', Date.now() - TRANSFER_TTL, me.id);
-    D.run('INSERT INTO transfers (code_hash, user_id, created) VALUES (?, ?, ?)', sha(code), me.id, Date.now());
-    return { code, expires: Date.now() + TRANSFER_TTL };
+    const now = Date.now();
+    const expires = now + (body?.move ? MOVE_TTL : TRANSFER_TTL);
+    D.run('DELETE FROM transfers WHERE (expires = 0 AND created < ?) OR (expires > 0 AND expires < ?) OR user_id = ?', now - TRANSFER_TTL, now, me.id);
+    D.run('INSERT INTO transfers (code_hash, user_id, created, expires) VALUES (?, ?, ?, ?)', sha(code), me.id, now, expires);
+    return { code, expires };
   });
   on('POST', '/api/transfer/redeem', null, (ctx) => {
     const ip = clientIp(ctx.req);
     if (rateLimited(ip, 20)) fail(429, 'Zu viele Versuche. Bitte in 15 Minuten erneut probieren.');
     const h = sha(String(ctx.body.code || ''));
     const t = D.get('SELECT * FROM transfers WHERE code_hash = ?', h);
-    if (t) D.run('DELETE FROM transfers WHERE code_hash = ?', h); // nur einmal benutzbar
-    const user = t && t.created > Date.now() - TRANSFER_TTL && D.get('SELECT * FROM users WHERE id = ? AND disabled = 0', t.user_id);
-    if (!user) { noteFail(ip); fail(400, 'Der Umzugs-Link ist abgelaufen. Bitte in der alten App nochmal auf „Umziehen“ tippen – oder hier normal anmelden.'); }
+    const valid = t && (t.expires ? t.expires > Date.now() : t.created > Date.now() - TRANSFER_TTL);
+    // Geräte-Code: einmal; Umzugs-Code: bis zu 3 Geräte
+    if (t) { if (!t.expires || t.expires - t.created <= TRANSFER_TTL || t.uses + 1 >= MOVE_USES) D.run('DELETE FROM transfers WHERE code_hash = ?', h); else D.run('UPDATE transfers SET uses = uses + 1 WHERE code_hash = ?', h); }
+    const user = valid && D.get('SELECT * FROM users WHERE id = ? AND disabled = 0', t.user_id);
+    if (!user) { noteFail(ip); fail(400, 'Der Umzugs-Code ist abgelaufen oder schon benutzt. Öffne die alte App nochmal – dort steht ein neuer Code. Oder melde dich mit Benutzername und Passwort an.'); }
     const token = newDevice(D, user.id, ctx.body.device);
     setSession(ctx, token);
     bump();
@@ -621,7 +629,7 @@ export function makeApi(D, cfg) {
   // ---- Admin ----
   on('GET', '/api/admin/users', 'admin', () => {
     const users = D.all('SELECT id, name, role, created, disabled, username, count_from AS countFrom, garmin, pw_hash IS NOT NULL AS hasPassword FROM users ORDER BY created');
-    const devs = D.all('SELECT id, user_id, name, created, last_seen FROM devices ORDER BY last_seen DESC');
+    const devs = D.all('SELECT id, user_id, name, created, last_seen, old_app AS oldApp FROM devices ORDER BY last_seen DESC');
     const inv = D.all('SELECT user_id, expires FROM invites WHERE used_at IS NULL AND expires > ?', Date.now());
     const items = D.all("SELECT user_id, COUNT(*) AS n FROM items WHERE kind = 'workout' AND deleted = 0 GROUP BY user_id");
     return {
@@ -764,7 +772,7 @@ export function makeApi(D, cfg) {
       if (tooMany(`ip:${ip}`, 600, 60000)) return send(429, { error: 'Zu viele Anfragen. Bitte kurz warten.' });
       if (!r.auth && tooMany(`pub:${ip}`, 60, 60000)) return send(429, { error: 'Zu viele Anfragen. Bitte kurz warten.' });
       if (r.auth) {
-        const a = authenticate(D, req.headers.authorization);
+        const a = authenticate(D, req.headers.authorization, /\.github\.io$/i.test(String(req.headers.origin || '').replace(/^https?:\/\//, '')));
         if (!a) { noteFail(`auth:${ip}`); return send(401, { error: 'Nicht angemeldet' }); }
         if (tooMany(`dev:${a.device.id}`, 300, 60000)) return send(429, { error: 'Zu viele Anfragen. Bitte kurz warten.' });
         ensureGroups();

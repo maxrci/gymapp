@@ -179,11 +179,11 @@ export async function ensureSession() {
   if (!S.token || S.server || !srv.info?.private) return;
   try { await api('POST', '/api/session'); } catch { /* offline: beim nächsten Start */ }
 }
-// Umzug: Einmal-Link zur App auf dem Server (10 Minuten gültig, ohne Passwort)
-export async function transferLink() {
-  const base = S.server || location.origin;
-  const r = await api('POST', '/api/transfer');
-  return `${base}/login#t=${r.code}`;
+// Umzug aus der alten App: Code für die neue App auf dem Server (1 Tag gültig, bis zu 3 Geräte, ohne Passwort)
+export async function moveCode() {
+  const base = (S.server || location.origin).replace(/\/$/, '');
+  const r = await api('POST', '/api/transfer', { move: true });
+  return { code: r.code, expires: r.expires, login: `${base}/login`, link: `${base}/login#t=${r.code}` };
 }
 export const pendingChanges = () => pendingCount() + (S.prefHash && hash(prefsData()) !== S.prefHash ? 1 : 0);
 

@@ -49,6 +49,28 @@
       location.replace('/');
     }).catch((x) => { showErr(x); go.disabled = false; go.textContent = 'Anmelden'; });
   }
+  // Umzugs-Code aus der alten App einfügen (iPhone: die App vom Home-Bildschirm hat eigenen Speicher und fragt hier nach)
+  const mv = document.getElementById('mv');
+  const mverr = document.getElementById('mverr');
+  const mvgo = document.getElementById('mvgo');
+  const codeOf = (v) => (/(?:[#&]t=)?([A-Za-z0-9_-]{20,})/.exec(String(v || '').trim()) || [])[1] || '';
+  // als App vom Home-Bildschirm geöffnet: Code-Feld zuerst (dort kommt man vom Umzug)
+  if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) document.querySelector('.box').insertBefore(mv, f);
+  document.getElementById('paste').addEventListener('click', async () => {
+    try { const v = codeOf(await navigator.clipboard.readText()); if (v) { mv.code.value = v; mv.requestSubmit(); } else mv.code.focus(); } catch { mv.code.focus(); }
+  });
+  mv.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const code = codeOf(mv.code.value);
+    mverr.hidden = true;
+    if (!code) { mverr.textContent = 'Bitte den Code aus der alten App einfügen.'; mverr.hidden = false; return; }
+    mvgo.disabled = true; mvgo.textContent = 'Umzug läuft…';
+    try {
+      save(await post('/api/transfer/redeem', { code, device }));
+      try { sessionStorage.setItem('gymlog-moved', '1'); } catch { /* egal */ }
+      location.replace('/');
+    } catch (x) { mverr.textContent = x.message === 'Failed to fetch' ? 'Server nicht erreichbar.' : x.message; mverr.hidden = false; mvgo.disabled = false; mvgo.textContent = 'Mit Code anmelden'; }
+  });
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
     err.hidden = true; go.disabled = true; go.textContent = 'Melde an…';
