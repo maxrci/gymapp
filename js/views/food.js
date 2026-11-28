@@ -16,7 +16,7 @@ import { coachOn, bodyComplete } from '../coach/core.js';
 import { weekPlan } from '../coach/plan.js';
 import { nutrition } from '../coach/nutrition.js';
 import { openCoachSetup } from '../coach/setup.js';
-import { stepsOn, stepsKcal } from '../steps.js';
+import { stepsOn, stepsKcal, stepsForGoal, stepsConnected, stepsUpdated, runStepsShortcut } from '../steps.js';
 
 const ui = { day: null };
 let rerenderRef = null;
@@ -29,7 +29,12 @@ const kgNow = () => Number(state.settings.bodyweight) || 75;
 // plan: null = ohne geplante Einheiten (vergangene Tage in der Statistik, spart den Wochenplan pro Tag)
 export function foodTargets(t = Date.now(), plan) {
   const n = bodyComplete() ? nutrition(coachOn() && plan !== null ? plan ?? weekPlan() : null, t) : null;
-  const goal = Number(state.settings.foodGoal) || n?.kcal || null;
+  // Ziel mit Schritten: statt pauschalem Alltagsfaktor Grundumsatz × 1,2 + Schritte (heute mind. 7-Tage-Schnitt, siehe steps.js)
+  const sg = stepsForGoal(dayId(t));
+  const goalDaily = n ? (sg.steps != null ? Math.round(n.bmr * 1.2 + stepsKcal(sg.steps, kgNow())) : Math.round(n.base)) : 0;
+  const manual = Number(state.settings.foodGoal) || 0;
+  const coachGoal = n ? Math.round((n.kcal - n.base + goalDaily) / 10) * 10 : null;
+  const goal = manual || coachGoal || null;
   // Schritte bekannt? Dann Grundumsatz × 1,2 (sitzend) + Schritte statt pauschalem Alltagsfaktor
   const st = stepsOn(dayId(t));
   // Aufschlüsselung: Grundannahme (Grundumsatz × Alltagsfaktor) → mit Schritten korrigiert → plus Training
@@ -39,11 +44,27 @@ export function foodTargets(t = Date.now(), plan) {
     const daily = st != null ? sitting + stepsK : Math.round(n.base);
     const done = n.items.filter((i) => i.done), planned = n.items.filter((i) => !i.done);
     const train = Math.round(done.reduce((a, i) => a + i.kcal, 0));
-    return { bmr: Math.round(n.bmr), factor: n.bmr ? n.base / n.bmr : 0, base: Math.round(n.base), sitting, stepsK, daily, done, planned, train, total: daily + train };
+    return { bmr: Math.round(n.bmr), factor: n.bmr ? n.base / n.bmr : 0, base: Math.round(n.base), sitting, stepsK, daily, done, planned, train, total: daily + train,
+      goalSteps: sg.steps, goalEstimated: !!sg.estimated, goalDaily, manual: !!manual, coachGoal, coachBase: n.kcal };
   })() : null;
   const burned = burn ? burn.total : null;
-  const sc = n && goal ? goal / n.kcal : 1;
-  return { goal, burned, burn, steps: st, n, protein: n ? Math.round(n.protein * sc) : null, carbs: n ? Math.round(n.carbs * sc) : null, fat: n ? Math.round(n.fat * sc) : null };
+  // festes Ziel: Makros anteilig wie bisher; Coach-Ziel mit Schritten: Eiweiß und Fett bleiben, die Differenz geht in Kohlenhydrate
+  const sc = n && manual ? manual / n.kcal : 1;
+  const carbs = n ? (manual ? Math.round(n.carbs * sc) : Math.max(0, Math.round((goal - n.protein * 4 - n.fat * 9) / 4))) : null;
+  return { goal, burned, burn, steps: st, n, protein: n ? Math.round(n.protein * sc) : null, carbs, fat: n ? Math.round(n.fat * sc) : null };
+}
+
+// Womit das Kalorienziel rechnet (Schritte echt oder geschätzt, festes Ziel)
+function goalNote(T, B, isToday) {
+  if (B.manual) return `<small>Dein Kalorienziel ist fest eingestellt (${num(T.goal, 0)} kcal) – Schritte und Training ändern es nicht.</small>`;
+  const d = B.goalDaily - B.base;
+  const upd = stepsUpdated();
+  const stand = isToday && upd ? ` (Stand ${new Date(upd).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })})` : '';
+  if (B.goalSteps == null) return `<small>Ziel ${num(T.goal, 0)} kcal mit der Grundannahme – noch keine Schritte.</small>`;
+  const how = B.goalEstimated
+    ? `mit ~${num(B.goalSteps, 0)} Schritten (dein Ø der letzten 7 Tage${T.steps != null ? `, bisher ${num(T.steps, 0)} gemeldet${stand}` : ', heute noch nichts gemeldet'})`
+    : `mit ${num(B.goalSteps, 0)} Schritten${stand}`;
+  return `<small>Ziel <b>${num(T.goal, 0)} kcal</b> rechnet ${how}: ${d >= 0 ? '+' : '−'}${num(Math.abs(d), 0)} kcal gegenüber der Grundannahme.${B.goalEstimated ? ' Gehst du mehr als sonst, steigt es mit jeder Meldung.' : ''}</small>`;
 }
 
 // So kommt der Verbrauch zustande: Grundannahme, Korrektur durch Schritte, Training
@@ -66,7 +87,10 @@ function burnCard(T, isToday) {
       ${B.done.map((i) => row(`+ ${esc(i.label)}`, k(i.kcal))).join('') || row('Kein Training', '0 kcal', 'muted')}
       ${row('Verbraucht', k(B.total), 'total')}
       ${B.planned.length ? `<p class="footnote">Noch geplant (zählt erst, wenn erledigt): ${B.planned.map((i) => `${esc(i.label)} ~${k(i.kcal)}`).join(' · ')}</p>` : ''}
-    </div></section>`;
+    </div>
+    <div class="fd-goalnote">${goalNote(T, B, isToday)}</div>
+    ${isToday && stepsConnected() ? `<button class="btn ghost block sm" data-act="stepsnow">${icon('sync', 'xs')} Schritte jetzt aktualisieren</button>` : ''}
+  </section>`;
 }
 
 const ring = (val, goal) => {
@@ -143,6 +167,7 @@ export function foodView() {
         await saveSettings({ foodGoal: v >= 800 && v <= 8000 ? v : null });
       },
       dishes: () => openLibrary(),
+      stepsnow: () => runStepsShortcut(),
     },
     onShow: (rr) => { rerenderRef = rr; },
   };

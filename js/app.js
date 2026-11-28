@@ -16,7 +16,7 @@ import { historyView } from './views/history.js';
 import { foodView } from './views/food.js';
 import { loadFood } from './food.js';
 import { initPresence } from './presence.js';
-import { refreshSteps } from './steps.js';
+import { refreshSteps, initStepsRefresh } from './steps.js';
 import { initNowPlaying } from './nowplaying.js';
 import { applyEvent } from './events.js';
 import { applyTheme, applyLook } from './theme.js';
@@ -224,7 +224,7 @@ async function main() {
     if (loggedIn() !== wasIn) { wasIn = loggedIn(); renderTabbar(); initSync(); initStrava(); }
     rerender();
   }, 60));
-  detectServer().then((ok) => { if (ok) { ensureSession(); refreshConfig().then(() => applyEvent()).catch(() => {}); refreshSteps().then(() => rerender()); initSync(); renderTabbar(); rerender(); welcomeMoved(); } initStrava(); maybeShowMigration(); });
+  detectServer().then((ok) => { if (ok) { ensureSession(); refreshConfig().then(() => applyEvent()).catch(() => {}); refreshSteps().then(() => rerender()); initStepsRefresh(() => rerender()); initSync(); renderTabbar(); rerender(); welcomeMoved(); } initStrava(); maybeShowMigration(); });
 
   render({ keepScroll: false });
   document.body.classList.add('ready');

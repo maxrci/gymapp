@@ -395,7 +395,7 @@ export function makeApi(D, cfg) {
   });
   on('GET', '/api/steps', 'user', ({ me, url }) => {
     const from = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('from') || '') ? url.searchParams.get('from') : '2000-01-01';
-    return { connected: !!D.get('SELECT steps_key FROM users WHERE id = ?', me.id)?.steps_key, days: D.all('SELECT day, steps FROM steps WHERE user_id = ? AND day >= ? ORDER BY day', me.id, from) };
+    return { connected: !!D.get('SELECT steps_key FROM users WHERE id = ?', me.id)?.steps_key, days: D.all('SELECT day, steps, updated FROM steps WHERE user_id = ? AND day >= ? ORDER BY day', me.id, from) };
   });
 
   // ---- Mitteilungen (Web-Push), z. B. „Pause vorbei“ ----

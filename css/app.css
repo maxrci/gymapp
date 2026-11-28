@@ -1950,3 +1950,7 @@ textarea[data-key] { width: 100%; box-sizing: border-box; font: 13px/1.4 ui-mono
 .s-food { --onb-glow: rgba(71, 176, 122, .25); }
 .onb-food { display: flex; gap: 14px; }
 .onb-food span { width: 84px; height: 84px; border-radius: 26px; display: grid; place-items: center; font-size: 40px; background: var(--surface-2); box-shadow: 0 12px 30px rgba(0, 0, 0, .3); }
+
+.fd-goalnote { margin-top: 8px; color: var(--text-2); line-height: 1.45; }
+.fd-goalnote b { color: var(--text); }
+.fd-burncard [data-act="stepsnow"] { margin-top: 10px; }
