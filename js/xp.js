@@ -4,13 +4,13 @@
 // Es zählt nur, was in der App getrackt oder nachgetragen wurde. Importe (CSV/Backup-Altdaten) und Strava-Aktivitäten
 // von vor der Verbindung sind „Historie“ (h): sie erscheinen in der privaten Statistik, bringen aber keine XP.
 
-import { prMap, streakInfo, startOfWeek, DAY } from './compete.js';
+import { prMap, streakInfo, startOfWeek, DAY, sumIsWorkout } from './compete.js';
 
 // Standardwerte – der Admin kann sie später im Dashboard ändern (config 'points')
 export const XP_DEFAULT = { workout: 100, perDay: 10, minute: 2, maxMin: 720, pr: 50, goalWeek: 250, win: 500 };
 export const xpParams = (over) => ({ ...XP_DEFAULT, ...(over && typeof over === 'object' ? over : {}) });
 
-export const xpRules = (P = XP_DEFAULT) => `${P.workout} EP pro Workout (max. ${P.perDay} pro Tag) · ${P.minute} EP pro Trainingsminute (max. ${P.maxMin} Min. pro Workout) · ${P.pr} EP pro Rekord · ${P.goalWeek} EP pro erreichtem Wochenziel · ${P.win} EP pro Challenge-Sieg. Es zählt nur, was in der App getrackt oder nachgetragen wurde – keine Importe und keine Strava-Aktivitäten von vor der Verbindung.`;
+export const xpRules = (P = XP_DEFAULT) => `${P.workout} EP pro Workout (max. ${P.perDay} pro Tag; reine Mobility-Einheiten zählen nur über die Minuten) · ${P.minute} EP pro Trainingsminute (max. ${P.maxMin} Min. pro Workout) · ${P.pr} EP pro Rekord · ${P.goalWeek} EP pro erreichtem Wochenziel · ${P.win} EP pro Challenge-Sieg. Es zählt nur, was in der App getrackt oder nachgetragen wurde – keine Importe und keine Strava-Aktivitäten von vor der Verbindung.`;
 
 // Zusammenfassung zählt? (h = Historie: Import oder Strava vor der Verbindung)
 export const counts = (s) => !!s && !s.h;
@@ -27,7 +27,7 @@ export const trainMinutes = (s, P = XP_DEFAULT) => Math.max(0, Math.min(P.maxMin
 // XP eines einzelnen Workouts (ohne Tages-Grenze; für die Anzeige)
 export function workoutXp(s, prCount = 0, P = XP_DEFAULT) {
   if (!counts(s) || !active(s)) return { total: 0, parts: [], counts: false };
-  const parts = [['Workout', P.workout], ['Trainingszeit', trainMinutes(s, P) * P.minute], ['Rekorde', prCount * P.pr]].filter(([, v]) => v > 0);
+  const parts = [['Workout', sumIsWorkout(s) ? P.workout : 0], ['Trainingszeit', trainMinutes(s, P) * P.minute], ['Rekorde', prCount * P.pr]].filter(([, v]) => v > 0);
   return { total: parts.reduce((a, [, v]) => a + v, 0), parts, counts: true };
 }
 
@@ -42,10 +42,12 @@ export function xpScore({ sums, goal = 3, results = [], prs = null, P = XP_DEFAU
   const perDay = new Map();
   for (const s of el) {
     if (s.start < from || s.start >= to) continue;
-    const k = dayKey(s.start);
-    const c = perDay.get(k) || 0;
-    perDay.set(k, c + 1);
-    if (c < P.perDay) b.workouts++;
+    if (sumIsWorkout(s)) { // reine Mobility-Einheiten (ab 30.11.2026) bringen nur Minuten-EP
+      const k = dayKey(s.start);
+      const c = perDay.get(k) || 0;
+      perDay.set(k, c + 1);
+      if (c < P.perDay) b.workouts++;
+    }
     b.minutes += trainMinutes(s, P);
     b.prs += pr.get(s.id) || 0;
   }

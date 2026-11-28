@@ -50,8 +50,17 @@ export const LIFTS = {
 export const exKey = (n) => String(n || '').toLowerCase().replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/ß/g, 'ss').replace(/[^a-z0-9()]/g, '').replace(/(e|en|n)(?=\(|$)/, '');
 
 // ---------- Cardio & Mobility ----------
-export const MOBILITY_RE = /mobility|dehn|stretch|yoga|pilates|faszien|beweglich/i;
-export const PILATES_RE = /pilates|yoga/i;
+// Pilates ist ein Workout (weder Mobility noch Cardio), Yoga bleibt Mobility
+export const MOBILITY_RE = /mobility|dehn|stretch|yoga|faszien|beweglich/i;
+export const PILATES_RE = /pilates/i;
+// Ab Montag, 30.11.2026 zählen reine Mobility-Einheiten nicht mehr als Workout (Wochenziel, Streak, Workout-EP,
+// Challenges). Ältere Einheiten bleiben, wie sie waren – niemand verliert rückwirkend Streak-Wochen oder EP.
+export const MOB_RULE_FROM = new Date(2026, 10, 30).getTime();
+export const mobilityOnly = (names) => names.length > 0 && names.every((n) => MOBILITY_RE.test(n));
+// Workout-Objekt (App) bzw. Zusammenfassung (Arena) zählt als Workout?
+export const isWorkout = (w) => w.start < MOB_RULE_FROM || !mobilityOnly((w.exercises || []).map((e) => e.name));
+export const sumIsWorkout = (s) => s.start < MOB_RULE_FROM
+  || !(s.ex?.length ? mobilityOnly(s.ex.map((x) => x.n)) : s.mob && !(s.vol > 0) && !(s.cmin > 0));
 // Reihenfolge wichtig: Spezielles zuerst (z. B. „Skilanglauf“/„Eislaufen“ vor „Laufen“)
 const CARDIO_KINDS = [
   ['sprint', /sprint/i], ['hike', /wander|hike|hiking|trekking/i], ['walk', /gehen|walk|spazier/i],
@@ -72,7 +81,7 @@ const STATIC_RE = /plank|unterarmstütz|stütz|hang|hängen|wall ?sit|wandsitz|l
 // Unbekannte Sportarten (z. B. „Inliner“ nur mit Dauer) zählen als allgemeines Cardio.
 export function cardioKind(name, type) {
   if (type !== 'cardio' && type !== 'duration') return null;
-  if (MOBILITY_RE.test(name)) return null;
+  if (MOBILITY_RE.test(name) || PILATES_RE.test(name)) return null;
   for (const [k, re] of CARDIO_KINDS) if (re.test(name)) return k;
   if (type === 'duration' && STATIC_RE.test(name)) return null;
   return 'generic';
@@ -113,7 +122,7 @@ export function cardioWork(kind, km, sec, bw) {
 export const KINGS = [
   { key: 'gym', label: 'Workout-König', short: 'Workout', icon: 'dumbbell', anim: 'lift', desc: 'Gesamtvolumen im Gym (kg × Wdh.)' },
   { key: 'cardio', label: 'Cardio-König', short: 'Cardio', icon: 'bolt', anim: 'race', desc: 'Gesamtleistung aller Cardio-Einheiten – Rad, Laufen, Rudern usw. werden über die geleistete Arbeit vergleichbar gemacht.' },
-  { key: 'mobility', label: 'Mobility-König', short: 'Mobility', icon: 'repeat', anim: 'stretch', desc: 'Minuten Mobility, Dehnen, Yoga und Pilates' },
+  { key: 'mobility', label: 'Mobility-König', short: 'Mobility', icon: 'repeat', anim: 'stretch', desc: 'Minuten Mobility, Dehnen und Yoga' },
 ];
 export function kingStats(sums, bwLog, from = 0, to = Infinity) {
   const r = { gym: 0, gymN: 0, cardio: 0, csec: 0, ckm: 0, mobility: 0, mobN: 0 };
@@ -126,7 +135,7 @@ export function kingStats(sums, bwLog, from = 0, to = Infinity) {
       const k = cardioKind(x.n, x.t);
       if (k) { r.cardio += cardioWork(k, x.d || 0, x.sec || 0, bw); r.csec += x.sec || 0; r.ckm += x.d || 0; }
     }
-    if (!mob && w.mob) { r.mobility += (w.dur || 0) / 60; mob = true; }
+    if (!mob && w.mob && !(w.ex || []).length) { r.mobility += (w.dur || 0) / 60; mob = true; }
     if (mob) r.mobN++;
     if ((w.vol || 0) > 0) { r.gym += w.vol; r.gymN++; }
   }
@@ -190,7 +199,7 @@ export function prMap(sums) {
 export function streakInfo(sums, goal = 3, now = Date.now()) {
   goal = Math.max(1, goal || 3);
   const counts = new Map();
-  for (const w of sums) { const k = startOfWeek(w.start); counts.set(k, (counts.get(k) || 0) + 1); }
+  for (const w of sums) { if (!sumIsWorkout(w)) continue; const k = startOfWeek(w.start); counts.set(k, (counts.get(k) || 0) + 1); }
   const ok = (k) => (counts.get(k) || 0) >= goal;
   const prev = (k) => startOfWeek(k - 3 * DAY);
   const nowW = startOfWeek(now);
@@ -207,7 +216,7 @@ export function streakInfo(sums, goal = 3, now = Date.now()) {
 // ---------- Arena-Saison (Fleiß): 1 Jahr, jeder Monat wird einzeln gewonnen ----------
 // Arena-Wertung in EP – dieselben Regeln wie im Level-System (plus Challenges)
 export const LEAGUE_POINTS = { workout: 100, set: 4, pr: 50, goalWeek: 250, activeMin: 2, win: 500, finish: 100 };
-export const LEAGUE_RULES = 'Eine Saison dauert ein Kalenderjahr. Jeden Monat gibt es einen Monatssieger, das Jahr gewinnt, wer über alle Monate die meisten Punkte sammelt. Gewertet wird in EP wie im Level-System: 100 pro Workout (max. 2 pro Tag) · 4 pro Arbeitssatz · 2 pro Minute Cardio oder Mobility · 50 pro Rekord · 250 pro erreichtem Wochenziel · 500 pro Challenge-Sieg · 100 pro beendeter Challenge. Aktivitäten aus Strava zählen nur als EP – die Aktivitäten selbst sieht nur, wer sie gemacht hat.';
+export const LEAGUE_RULES = 'Eine Saison dauert ein Kalenderjahr. Jeden Monat gibt es einen Monatssieger, das Jahr gewinnt, wer über alle Monate die meisten Punkte sammelt. Gewertet wird in EP wie im Level-System: 100 pro Workout (max. 2 pro Tag, reine Mobility-Einheiten nicht) · 4 pro Arbeitssatz · 2 pro Minute Cardio, Pilates oder Mobility · 50 pro Rekord · 250 pro erreichtem Wochenziel · 500 pro Challenge-Sieg · 100 pro beendeter Challenge. Aktivitäten aus Strava zählen nur als EP – die Aktivitäten selbst sieht nur, wer sie gemacht hat.';
 
 // Woche zählt für den Monat, in dem ihr Donnerstag liegt
 const weekMonth = (wk) => startOfMonth(wk + 3 * DAY);
@@ -215,15 +224,15 @@ const weekMonth = (wk) => startOfMonth(wk + 3 * DAY);
 // Minuten Cardio + Mobility eines Workouts (aus der Zusammenfassung)
 export function activeMinutes(w) {
   let sec = 0;
-  for (const x of w.ex || []) if (x.sec && (MOBILITY_RE.test(x.n) || cardioKind(x.n, x.t))) sec += x.sec;
-  if (!sec && w.mob) sec = w.dur || 0;
+  for (const x of w.ex || []) if (x.sec && (MOBILITY_RE.test(x.n) || PILATES_RE.test(x.n) || cardioKind(x.n, x.t))) sec += x.sec;
+  if (!sec && w.mob && !(w.ex || []).length) sec = w.dur || 0;
   return sec / 60;
 }
 
 // EP eines einzelnen Workouts aus der Zusammenfassung (für die Anzeige bei anderen Mitgliedern)
 export function summaryEp(w, prCount = 0) {
   const P = LEAGUE_POINTS;
-  return P.workout + (w.sets || 0) * P.set + prCount * P.pr + Math.round(activeMinutes(w) * P.activeMin);
+  return (sumIsWorkout(w) ? P.workout : 0) + (w.sets || 0) * P.set + prCount * P.pr + Math.round(activeMinutes(w) * P.activeMin);
 }
 
 export function seasonScore({ sums, prs, goal, results = [] }, from, to) {
@@ -231,10 +240,12 @@ export function seasonScore({ sums, prs, goal, results = [] }, from, to) {
   const perDay = new Map();
   for (const w of sums) {
     if (w.start < from || w.start >= to) continue;
-    const k = dayKey(w.start);
-    const c = perDay.get(k) || 0;
-    perDay.set(k, c + 1);
-    if (c < 2) b.workouts++;
+    if (sumIsWorkout(w)) {
+      const k = dayKey(w.start);
+      const c = perDay.get(k) || 0;
+      perDay.set(k, c + 1);
+      if (c < 2) b.workouts++;
+    }
     b.prs += prs.get(w.id) || 0;
     b.minutes += activeMinutes(w);
     b.sets += w.sets || 0;
@@ -269,7 +280,7 @@ export const ALLTIME = [
 
 // Bestwerte eines Nutzers: absolut (in der Arena: schwerstes bewegtes Gewicht) und relativ zum damaligen Körpergewicht
 export function alltimeStats(sums, bwLog, goal) {
-  const r = { workouts: sums.length, volume: 0, hours: 0, km: 0, streak: streakInfo(sums, goal).longest, abs: {}, rel: {}, at: {} };
+  const r = { workouts: sums.filter(sumIsWorkout).length, volume: 0, hours: 0, km: 0, streak: streakInfo(sums, goal).longest, abs: {}, rel: {}, at: {} };
   for (const w of sums) {
     r.volume += w.vol || 0;
     r.hours += (w.dur || 0) / 3600;
@@ -331,7 +342,7 @@ export function challengeValue(c, sums, prs, bwLog) {
   const exs = (w) => (w.ex || []).filter((x) => exKey(x.n) === key);
   let v = 0;
   switch (c.type) {
-    case 'workouts': return list.length;
+    case 'workouts': return list.filter(sumIsWorkout).length;
     case 'days': return new Set(list.map((w) => dayKey(w.start))).size;
     case 'volume': for (const w of list) { const d = div(w); if (d) v += (w.vol || 0) / d; } return v;
     case 'sets': return list.reduce((a, w) => a + (w.sets || 0), 0);

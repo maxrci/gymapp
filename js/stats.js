@@ -3,7 +3,7 @@
 import { state, exerciseMeta } from './store.js';
 import { bwAt, bwLog, bwKey } from './body.js';
 import { e1rm, startOfWeek, startOfMonth, addDays, addMonths, DAY, linreg, startOfDay } from './utils.js';
-import { cardioKind, cardioSpeed, speedRecord } from './compete.js';
+import { cardioKind, cardioSpeed, speedRecord, isWorkout } from './compete.js';
 
 let cache = { key: null, data: null };
 
@@ -251,7 +251,7 @@ export const countFrom = () => COUNT_FROM;
 export const countsW = (w) => w.source !== 'import' && !w.hist && w.start >= COUNT_FROM;
 export function weekStreaks() {
   const { asc: all, wStats } = idx();
-  const asc = all.filter((w) => countsW(w) && ((wStats.get(w.id)?.sets || 0) > 0 || w.exercises.some((e) => e.sets.some((q) => (q.duration || 0) > 0 || (q.distance || 0) > 0))));
+  const asc = all.filter((w) => countsW(w) && isWorkout(w) && ((wStats.get(w.id)?.sets || 0) > 0 || w.exercises.some((e) => e.sets.some((q) => (q.duration || 0) > 0 || (q.distance || 0) > 0))));
   const goal = Math.max(1, state.settings.weekGoal || 3);
   const counts = new Map();
   for (const w of asc) {
